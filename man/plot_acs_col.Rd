@@ -15,6 +15,7 @@ plot_acs_col(
   perc = TRUE,
   limits = NULL,
   errorbar_params = NULL,
+  scale_params = list(),
   table = NULL,
   year = 2022,
   survey = "acs5",
@@ -39,8 +40,6 @@ convention (which differs from earlier versions of this function).}
     \item{\code{scale}}{If \code{TRUE} (default), apply \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}
 to the value axis. If \code{FALSE}, no scale is added. Any other value (e.g. a
 ggplot2 scale) is returned as-is.}
-    \item{\code{scale_params}}{Parameters passed to \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}
-function if \code{scale = TRUE}. Defaults to \code{list()}.}
     \item{\code{errorbar_value,scale_value}}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use
 \code{errorbar} and \code{scale} instead.}
     \item{\code{value_col}}{Column name for estimate value column. Defaults to
@@ -86,6 +85,11 @@ to 100 scale, rescale the data and set \code{limits = c(0, 100)}.}
 \code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}} if \code{errorbar = TRUE}. Merged with the defaults
 \code{list(linewidth = 0.5, width = 0.35, position = "identity")} so you only
 need to supply the values you want to change.}
+
+\item{scale_params}{Parameters passed to \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}.
+If \code{labs_ext_params} sets the label for the value axis (\code{x}, or \code{y} if
+\code{orientation = "x"}) and \code{scale_params} has no \code{name}, the scale name is
+left to \code{\link[ggplot2:labs]{ggplot2::labs()}} so the label is not overridden by the scale.}
 
 \item{table}{Table ID or IDs used to create a source caption with
 \code{\link[=labs_acs_survey]{labs_acs_survey()}}. If \code{NULL}, no caption is added.}

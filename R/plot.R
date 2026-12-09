@@ -20,11 +20,15 @@
 #' @param labs_ext_params A named list of parameters passed to
 #'   [ggplot2::labs()] (or [labs_acs_survey()] if `table` is supplied). Use
 #'   `caption` to add text before the source caption.
+#' @param scale_params Parameters passed to [scale_x_acs()] or [scale_y_acs()].
+#'   If `labs_ext_params` sets the label for the value axis (`x`, or `y` if
+#'   `orientation = "x"`) and `scale_params` has no `name`, the scale name is
+#'   left to [ggplot2::labs()] so the label is not overridden by the scale.
 #' @param theme A ggplot2 theme added to the plot. There is no default theme.
 #' @param addon A ggplot2 object (or list of objects) added to the end of the
 #'   plot, e.g. a scale.
 #' @inheritParams geom_acs_col
-#' @inheritDotParams geom_acs_col -mapping -data -x -y -fill -perc -limits -errorbar_params
+#' @inheritDotParams geom_acs_col -mapping -data -x -y -fill -perc -limits -errorbar_params -scale_params
 #' @returns A ggplot object.
 #' @examples
 #' acs_data <- data.frame(
@@ -48,6 +52,7 @@ plot_acs_col <- function(
   perc = TRUE,
   limits = NULL,
   errorbar_params = NULL,
+  scale_params = list(),
   table = NULL,
   year = 2022,
   survey = "acs5",
@@ -55,6 +60,16 @@ plot_acs_col <- function(
   theme = NULL,
   addon = NULL
 ) {
+  # A scale name overrides labs(), so defer to labs() if it sets the value axis
+  value_axis <- if (identical(list2(...)[["orientation"]], "x")) "y" else "x"
+
+  if (
+    is.null(scale_params[["name"]]) &&
+      has_name(labs_ext_params, value_axis)
+  ) {
+    scale_params[["name"]] <- ggplot2::waiver()
+  }
+
   acs_plot <- ggplot2::ggplot(data = data) +
     geom_acs_col(
       ...,
@@ -63,7 +78,8 @@ plot_acs_col <- function(
       fill = fill,
       perc = perc,
       limits = limits,
-      errorbar_params = errorbar_params
+      errorbar_params = errorbar_params,
+      scale_params = scale_params
     ) +
     ggplot2::guides(fill = "none")
 

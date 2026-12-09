@@ -85,6 +85,18 @@ test_that("plot_acs_col() facets in factor order and adds a caption", {
   )
 })
 
+test_that("plot_acs_col() lets labs_ext_params set the value axis label", {
+  data <- acs_plot_data()
+
+  built <- ggplot2::ggplot_build(
+    plot_acs_col(data, labs_ext_params = list(x = "% of households"))
+  )
+  expect_equal(built$layout$resolve_label(built$layout$panel_scales_x[[1]], built$plot$labels)$primary, "% of households")
+
+  built <- ggplot2::ggplot_build(plot_acs_col(data))
+  expect_equal(built$layout$panel_scales_x[[1]]$name, "Est. % of total")
+})
+
 test_that("geom_acs_col() merges default parameters", {
   layers <- geom_acs_col(
     alpha = 1,
