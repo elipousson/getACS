@@ -17,7 +17,8 @@ aes_errorbarh(
   moe_col = "moe",
   perc_prefix = "perc",
   perc_sep = "_",
-  perc = FALSE
+  perc = FALSE,
+  limits = NULL
 )
 
 aes_errorbarv(
@@ -28,7 +29,8 @@ aes_errorbarv(
   moe_col = "moe",
   perc_prefix = "perc",
   perc_sep = "_",
-  perc = FALSE
+  perc = FALSE,
+  limits = NULL
 )
 
 geom_acs_errorbar(
@@ -36,37 +38,18 @@ geom_acs_errorbar(
   data = NULL,
   ...,
   na.rm = TRUE,
-  orientation = NA,
+  orientation = "y",
   value_col = "estimate",
   moe_col = "moe",
   perc_prefix = "perc",
   perc_sep = "_",
-  perc = FALSE
+  perc = FALSE,
+  limits = NULL
 )
 
-geom_acs_errorbarh(
-  mapping = NULL,
-  data = NULL,
-  ...,
-  na.rm = TRUE,
-  value_col = "estimate",
-  moe_col = "moe",
-  perc_prefix = "perc",
-  perc_sep = "_",
-  perc = FALSE
-)
+geom_acs_errorbarh(mapping = NULL, data = NULL, ...)
 
-geom_acs_errorbarv(
-  mapping = NULL,
-  data = NULL,
-  ...,
-  na.rm = TRUE,
-  value_col = "estimate",
-  moe_col = "moe",
-  perc_prefix = "perc",
-  perc_sep = "_",
-  perc = FALSE
-)
+geom_acs_errorbarv(mapping = NULL, data = NULL, ...)
 }
 \arguments{
 \item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{layer()}}'s \code{params} argument. These
@@ -110,6 +93,13 @@ and \code{moe_col} strings.}
 
 \item{perc}{If \code{TRUE}, return percent value and margin of error columns.}
 
+\item{limits}{Numeric vector of length 2 with the minimum and maximum value
+allowed for the ends of the error bar (similar to the \code{limits} argument of a
+ggplot2 scale but applied only to the error bar interval, not to the data).
+Use \code{NA} for no limit on one end. If \code{NULL} (default), \code{limits} is \code{c(0, NA)} for counts and \code{c(0, 1)} if \code{perc = TRUE}. Use \code{c(NA, NA)} to disable
+clamping, e.g. for estimates of change over time. To plot percents on a 0
+to 100 scale, rescale the data and set \code{limits = c(0, 100)}.}
+
 \item{mapping}{Set of aesthetic mappings created by \code{\link[ggplot2:aes]{aes()}}. If specified and
 \code{inherit.aes = TRUE} (the default), it is combined with the default mapping
 at the top level of the plot. You must supply \code{mapping} if there is no plot
@@ -133,10 +123,10 @@ from a \code{formula} (e.g. \code{~ head(.x, 10)}).}
 \item{na.rm}{If \code{FALSE}, the default, missing values are removed with
 a warning. If \code{TRUE}, missing values are silently removed.}
 
-\item{orientation}{The orientation of the layer. The default (\code{NA})
-automatically determines the orientation from the aesthetic mapping. In the
-rare event that this fails it can be given explicitly by setting \code{orientation}
-to either \code{"x"} or \code{"y"}. See the \emph{Orientation} section for more detail.}
+\item{orientation}{Orientation of the error bar. \code{"y"} (default) draws
+horizontal error bars (estimate on the x-axis, as in a horizontal bar
+chart) and \code{"x"} draws vertical error bars. Follows the ggplot2
+convention. \code{NA} is treated as \code{"y"}.}
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
@@ -145,6 +135,13 @@ to either \code{"x"} or \code{"y"}. See the \emph{Orientation} section for more 
 These functions wrap existing \code{{ggplot2}} functions and provide default
 aesthetic mappings that work with the structure of input ACS data to support
 shorter, less repetitive plotting code.
+
+Error bars span the estimate plus or minus the margin of error. By default
+the lower bound is clamped at 0 (counts and percents cannot be negative) and,
+if \code{perc = TRUE}, the upper bound is clamped at 1 (\code{perc_estimate} is a
+fraction, not a value from 0 to 100). Use \code{limits} to change this. The
+estimate itself is never clamped and rows with a missing margin of error
+have no error bar.
 }
 \keyword{ggplot2}
 \keyword{internal}

@@ -4,3 +4,6 @@
 .Ruserdata
 docs
 inst/doc
+
+# vdiffr snapshots are opt-in and not tracked
+tests/testthat/_snaps/**/*.svg

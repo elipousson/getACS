@@ -16,7 +16,7 @@ Depends:
 Imports:
     cli,
     dplyr,
-    ggplot2,
+    ggplot2 (>= 4.0.0),
     glue,
     gt,
     knitr,
@@ -39,7 +39,8 @@ Suggests:
     forcats,
     readr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    vdiffr
 VignetteBuilder:
     knitr
 Config/testthat/edition: 3

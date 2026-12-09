@@ -17,11 +17,14 @@ geom_acs_col(
   perc_prefix = "perc",
   perc_sep = "_",
   perc = TRUE,
-  orientation = NA,
-  errorbar_value = TRUE,
-  errorbar_params = list(linewidth = 0.5, height = 0.35, position = "identity"),
-  scale_value = TRUE,
-  scale_params = list()
+  orientation = "y",
+  limits = NULL,
+  errorbar = TRUE,
+  errorbar_params = NULL,
+  scale = TRUE,
+  scale_params = list(),
+  errorbar_value = deprecated(),
+  scale_value = deprecated()
 )
 }
 \arguments{
@@ -55,33 +58,9 @@ to use \code{position_jitter()}, give the position as \code{"jitter"}.
 \link[ggplot2:layer_positions]{layer position} documentation.
 }}
 
-\item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{layer()}}'s \code{params} argument. These
-arguments broadly fall into one of 4 categories below. Notably, further
-arguments to the \code{position} argument, or aesthetics that are required
-can \emph{not} be passed through \code{...}. Unknown arguments that are not part
-of the 4 categories below are ignored.
-\itemize{
-\item Static aesthetics that are not mapped to a scale, but are at a fixed
-value and apply to the layer as a whole. For example, \code{colour = "red"}
-or \code{linewidth = 3}. The geom's documentation has an \strong{Aesthetics}
-section that lists the available options. The 'required' aesthetics
-cannot be passed on to the \code{params}. Please note that while passing
-unmapped aesthetics as vectors is technically possible, the order and
-required length is not guaranteed to be parallel to the input data.
-\item When constructing a layer using
-a \verb{stat_*()} function, the \code{...} argument can be used to pass on
-parameters to the \code{geom} part of the layer. An example of this is
-\code{stat_density(geom = "area", outline.type = "both")}. The geom's
-documentation lists which parameters it can accept.
-\item Inversely, when constructing a layer using a
-\verb{geom_*()} function, the \code{...} argument can be used to pass on parameters
-to the \code{stat} part of the layer. An example of this is
-\code{geom_area(stat = "density", adjust = 0.5)}. The stat's documentation
-lists which parameters it can accept.
-\item The \code{key_glyph} argument of \code{\link[ggplot2:layer]{layer()}} may also be passed on through
-\code{...}. This can be one of the functions described as
-\link[ggplot2:draw_key]{key glyphs}, to change the display of the layer in the legend.
-}}
+\item{...}{Additional parameters passed to \code{\link[ggplot2:geom_col]{ggplot2::geom_col()}}. These
+override the defaults \code{color = NA} and \code{alpha = 0.85}. Use
+\code{errorbar_params} to modify the error bar.}
 
 \item{x, y, fill}{String values with column names mapped to aesthetics.
 Optional if \code{mapping} is supplied.}
@@ -99,25 +78,39 @@ and \code{moe_col} strings.}
 
 \item{perc}{If \code{TRUE}, return percent value and margin of error columns.}
 
-\item{orientation}{The orientation of the layer. The default (\code{NA})
-automatically determines the orientation from the aesthetic mapping. In the
-rare event that this fails it can be given explicitly by setting \code{orientation}
-to either \code{"x"} or \code{"y"}. See the \emph{Orientation} section for more detail.}
+\item{orientation}{Orientation of the bar chart. \code{"y"} (default, and \code{NA})
+draws horizontal bars with the estimate on the x-axis. \code{"x"} draws
+vertical bars with the estimate on the y-axis. Follows the ggplot2
+convention (which differs from earlier versions of this function).}
 
-\item{errorbar_value}{If \code{TRUE} (default), apply \code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}}
-function to geom.}
+\item{limits}{Numeric vector of length 2 with the minimum and maximum value
+allowed for the ends of the error bar (similar to the \code{limits} argument of a
+ggplot2 scale but applied only to the error bar interval, not to the data).
+Use \code{NA} for no limit on one end. If \code{NULL} (default), \code{limits} is \code{c(0, NA)} for counts and \code{c(0, 1)} if \code{perc = TRUE}. Use \code{c(NA, NA)} to disable
+clamping, e.g. for estimates of change over time. To plot percents on a 0
+to 100 scale, rescale the data and set \code{limits = c(0, 100)}.}
 
-\item{errorbar_params}{Parameters passed to \code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}} if
-\code{errorbar_value = TRUE}. Defaults to \code{list(linewidth = 0.5, height = 0.35)}}
+\item{errorbar}{If \code{TRUE} (default), add an error bar layer using
+\code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}}. If \code{FALSE}, no error bar is added. Any other value
+(e.g. a ggplot2 layer) is returned as-is in place of the default error bar.}
 
-\item{scale_value}{If \code{TRUE} (default), apply \code{\link[=scale_x_acs]{scale_x_acs()}} or
-\code{\link[=scale_y_acs]{scale_y_acs()}} function to geom.}
+\item{errorbar_params}{Named list of parameters passed to
+\code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}} if \code{errorbar = TRUE}. Merged with the defaults
+\code{list(linewidth = 0.5, width = 0.35, position = "identity")} so you only
+need to supply the values you want to change.}
+
+\item{scale}{If \code{TRUE} (default), apply \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}
+to the value axis. If \code{FALSE}, no scale is added. Any other value (e.g. a
+ggplot2 scale) is returned as-is.}
 
 \item{scale_params}{Parameters passed to \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}
-function if \code{scale_value = TRUE}. Defaults to \code{list()}.}
+function if \code{scale = TRUE}. Defaults to \code{list()}.}
+
+\item{errorbar_value, scale_value}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use
+\code{errorbar} and \code{scale} instead.}
 }
 \description{
-Create a bar chart with \code{\link[ggplot2:geom_bar]{ggplot2::geom_col()}} and apply an errorbar (using
+Create a bar chart with \code{\link[ggplot2:geom_col]{ggplot2::geom_col()}} and apply an errorbar (using
 \link{geom_acs_errorbar}), scale (using \link{scale_x_acs} or \link{scale_y_acs}).
 }
 \keyword{ggplot2}

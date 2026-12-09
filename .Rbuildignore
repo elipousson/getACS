@@ -9,3 +9,5 @@
 ^\.github$
 ^codemeta\.json$
 ^codecov\.yml$
+^TODO\.md$
+^tests/testthat/_snaps/.*\.svg$
