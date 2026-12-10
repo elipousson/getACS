@@ -1,0 +1,24 @@
+universe,weight,notes
+households,housing,
+housing units,housing,Consider adding an alternate weight for total housing units.
+occupied housing units,housing,
+renter-occupied housing units,housing,
+owner-occupied housing units,housing,
+families,housing,
+renter-occupied housing units paying cash rent,housing,
+total population,population,
+population for whom poverty status is determined,population,
+foreign-born population excluding population born at sea,population,
+population 5 years and over,population,
+workers 16 years and over,population,Consider adding an alternate weight for worker population.
+population in households,housing,Housing weight (not population) so averages derived from these counts and household counts share a basis; see data-raw/TODO.md
+workers 16 years and over who did not work from home,population,
+population 1 year and over in the united states,population,
+population 3 years and over,population,
+population 25 years and over,population,
+population 16 years and over,population,
+total population in occupied housing units,housing,Housing weight (not population) so B25010 = B25026 / B25003 shares a basis; see data-raw/TODO.md
+civilian employed population 16 years and over,population,Consider adding an alternate weight for worker population.
+population 5 years and over in the united states,population,
+citizens 18 years and over,population,
+workers 16 years and over who did not work at home,population,Consider adding an alternate weight for worker population.

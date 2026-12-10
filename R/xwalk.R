@@ -150,7 +150,11 @@ make_block_xwalk <- function(
 #'   weighting. Generated weight_col used by [use_area_xwalk()] should be the
 #'   same as the weight_col for [make_area_xwalk()] but include the "perc_"
 #'   prefix. Defaults to "HOUSING20" for [make_block_xwalk()] and
-#'   "perc_HOUSING20" for [use_area_xwalk()].
+#'   "perc_HOUSING20" for [use_area_xwalk()]. In [use_area_xwalk()], a named
+#'   character vector such as `c(housing = "perc_HOUSING20", population =
+#'   "perc_POP20")` chooses the weight for each variable from the universe of
+#'   its table (see [acs_universe_weights()]). The data must have a `universe`
+#'   column and the output has a `weight` column with the name of the weight.
 #' @param name_col Name column in area.
 #' @param geoid_col,tract_col GeoID for Census tract and Census tract ID column
 #'   in block_xwalk
@@ -567,6 +571,15 @@ erase_input_sf <- function(
 #'   [tidycensus::moe_sum()]. If `FALSE`, calculate new estimate values as
 #'   weighted means (appropriate for ACS median variables) and drop the margin
 #'   of error. `perc` is also always set to `FALSE` if extensive is `FALSE`.
+#'   `extensive` can also be a logical vector with one value for each row of
+#'   `data` or a function that takes `data` and returns one, to combine
+#'   variables that can be summed (counts) and variables that can't (medians,
+#'   averages) in the same data. With the default `TRUE`, the function warns if
+#'   the table title of any variable starts with "Median", "Average", "Mean",
+#'   "Per capita", or "Gini".
+#' @param universe_weights Data frame with the `universe` of each table and the
+#'   `weight` to use for it. Only used if `weight_col` is named. Defaults to
+#'   [acs_universe_weights()].
 #' @param scale_moe If `TRUE` (default) and `extensive = TRUE`, multiply each
 #'   tract's margin of error by its weight (`weight_col`) before combining
 #'   margins of error. If `FALSE`, use each tract's full margin of error. See
@@ -579,6 +592,289 @@ erase_input_sf <- function(
 #' @importFrom dplyr select all_of left_join summarise
 #' @importFrom tidycensus moe_sum
 use_area_xwalk <- function(
+  data,
+  area_xwalk,
+  geography = "area",
+  name_col = "NAME",
+  geoid_col = "GEOID",
+  suffix = c("_area", ""),
+  weight_col = "perc_HOUSING20",
+  variable_col = "variable",
+  value_col = "estimate",
+  moe_col = "moe",
+  digits = 0,
+  perc = TRUE,
+  extensive = TRUE,
+  scale_moe = TRUE,
+  reliability = FALSE,
+  moe_level = 90,
+  universe_weights = acs_universe_weights(),
+  call = caller_env()
+) {
+  check_data_frame(data, call = call)
+  check_character(weight_col, call = call)
+
+  extensive_rows <- resolve_extensive(extensive, data, call = call)
+
+  if (is_true(extensive)) {
+    warn_summed_intensive(data, variable_col = variable_col, call = call)
+  }
+
+  weight_by_universe <- !is.null(names(weight_col))
+
+  row_weight <- rep(NA_character_, nrow(data))
+
+  if (weight_by_universe) {
+    row_weight <- lookup_universe_weights(
+      data,
+      weight_col = weight_col,
+      universe_weights = universe_weights,
+      call = call
+    )
+  }
+
+  group <- paste(row_weight, extensive_rows)
+  groups <- unique(group)
+
+  if (length(groups) == 1 && !weight_by_universe) {
+    return(
+      use_area_xwalk_one(
+        data = data,
+        area_xwalk = area_xwalk,
+        geography = geography,
+        name_col = name_col,
+        geoid_col = geoid_col,
+        suffix = suffix,
+        weight_col = weight_col,
+        variable_col = variable_col,
+        value_col = value_col,
+        moe_col = moe_col,
+        digits = digits,
+        perc = perc,
+        extensive = extensive_rows[[1]],
+        scale_moe = scale_moe,
+        reliability = reliability,
+        moe_level = moe_level,
+        call = call
+      )
+    )
+  }
+
+  area_data <- lapply(
+    groups,
+    function(group_i) {
+      rows <- group == group_i
+      weight_i <- row_weight[rows][[1]]
+      extensive_i <- extensive_rows[rows][[1]]
+
+      area_data_i <- use_area_xwalk_one(
+        data = data[rows, , drop = FALSE],
+        area_xwalk = area_xwalk,
+        geography = geography,
+        name_col = name_col,
+        geoid_col = geoid_col,
+        suffix = suffix,
+        weight_col = if (weight_by_universe) {
+          unname(weight_col[[weight_i]])
+        } else {
+          weight_col
+        },
+        variable_col = variable_col,
+        value_col = value_col,
+        moe_col = moe_col,
+        digits = digits,
+        # Percentages are only for extensive variables
+        perc = perc && extensive_i,
+        extensive = extensive_i,
+        scale_moe = scale_moe,
+        reliability = reliability && extensive_i,
+        moe_level = moe_level,
+        call = call
+      )
+
+      if (weight_by_universe) {
+        area_data_i[["weight"]] <- weight_i
+      }
+
+      area_data_i
+    }
+  )
+
+  dplyr::bind_rows(area_data)
+}
+
+#' Resolve `extensive` to a logical vector with one value for each row
+#' @noRd
+resolve_extensive <- function(extensive, data, call = caller_env()) {
+  if (is_function(extensive)) {
+    extensive <- extensive(data)
+  }
+
+  if (is_bool(extensive)) {
+    return(rep(extensive, nrow(data)))
+  }
+
+  if (!is.logical(extensive) || anyNA(extensive)) {
+    cli_abort(
+      "{.arg extensive} must be {.code TRUE}, {.code FALSE}, a logical vector
+      without missing values, or a function that returns one.",
+      call = call
+    )
+  }
+
+  if (length(extensive) != nrow(data)) {
+    cli_abort(
+      "{.arg extensive} must have one value for each row of {.arg data}
+      ({nrow(data)}), not {length(extensive)}.",
+      call = call
+    )
+  }
+
+  extensive
+}
+
+#' Warn if variables that can't be summed are summed
+#'
+#' Medians, averages, means, per capita values and indexes are intensive: they
+#' can't be summed across tracts. This checks the start of the table title, so
+#' it can miss some intensive variables.
+#' @noRd
+warn_summed_intensive <- function(
+  data,
+  variable_col = "variable",
+  call = caller_env()
+) {
+  title_col <- intersect(c("simple_table_title", "table_title"), names(data))
+
+  if (length(title_col) == 0) {
+    return(invisible(NULL))
+  }
+
+  title <- data[[title_col[[1]]]]
+
+  intensive <- !is.na(title) &
+    grepl("^(median|average|mean|per capita|gini)", title, ignore.case = TRUE)
+
+  if (!any(intensive)) {
+    return(invisible(NULL))
+  }
+
+  cli::cli_warn(
+    c(
+      "{.arg extensive} is {.code TRUE} but {.arg data} has variables that
+      can't be summed: {.val {unique(title[intensive])}}.",
+      "i" = "Set {.arg extensive} to a logical vector (or a function that
+      returns one) with {.code FALSE} for medians, averages, and other
+      intensive variables.",
+      "i" = "Intensive variables are combined with a weighted mean and have no
+      margin of error."
+    ),
+    call = call
+  )
+}
+
+#' Get the interpolation weight for each row from the universe of its table
+#' @returns A character vector with the name of the weight for each row of
+#'   `data`.
+#' @noRd
+lookup_universe_weights <- function(
+  data,
+  weight_col,
+  universe_weights = acs_universe_weights(),
+  call = caller_env()
+) {
+  if (!has_name(data, "universe")) {
+    cli_abort(
+      c(
+        "{.arg data} must have a {.field universe} column to choose a weight
+        for each table.",
+        "i" = "Use {.fn get_acs_tables} or {.fn label_acs_metadata} to add
+        table metadata."
+      ),
+      call = call
+    )
+  }
+
+  check_data_frame(universe_weights, call = call)
+  check_has_name(universe_weights, c("universe", "weight"), call = call)
+
+  clean_universe <- function(x) tolower(trimws(x))
+
+  row_weight <- universe_weights[["weight"]][match(
+    clean_universe(data[["universe"]]),
+    clean_universe(universe_weights[["universe"]])
+  )]
+
+  if (anyNA(row_weight)) {
+    missing_universe <- unique(data[["universe"]][is.na(row_weight)])
+    missing_universe[is.na(missing_universe)] <- "<missing>"
+
+    cli_abort(
+      c(
+        "{cli::qty(missing_universe)}{?A/Some} universe{?s} in {.arg data}
+        {?has/have} no weight in {.arg universe_weights}.",
+        "x" = "{.val {missing_universe}}",
+        "i" = "Add the universe to {.arg universe_weights} (see
+        {.fn acs_universe_weights}) or use a single {.arg weight_col}."
+      ),
+      call = call
+    )
+  }
+
+  unknown_weight <- setdiff(unique(row_weight), names(weight_col))
+
+  if (length(unknown_weight) > 0) {
+    cli_abort(
+      c(
+        "{.arg universe_weights} has {cli::qty(unknown_weight)}weight{?s}
+        missing from the names of {.arg weight_col}.",
+        "x" = "{.val {unknown_weight}}",
+        "i" = "Names of {.arg weight_col}: {.val {names(weight_col)}}."
+      ),
+      call = call
+    )
+  }
+
+  row_weight
+}
+
+#' Weights for each table universe
+#'
+#' [acs_universe_weights()] returns the weight to use when interpolating
+#' variables from a table with [use_area_xwalk()]: "housing" for tables with a
+#' universe of households or housing units, and "population" for tables with a
+#' population universe. Pass the names of the weights as the names of
+#' `weight_col` in [use_area_xwalk()], for example `weight_col = c(housing =
+#' "perc_HOUSING20", population = "perc_POP20")`.
+#'
+#' The table covers the universes of the tables used in the Baltimore
+#' neighborhood profiles. Universes of other tables (including race and
+#' ethnicity iterations such as "White alone population") are not included so
+#' [use_area_xwalk()] errors until you add them. Use `universe_weights` in
+#' [use_area_xwalk()] to supply a different table. A few universes use the
+#' housing weight although they describe people, such as population in
+#' households, so averages derived from those counts and household counts
+#' share a basis (see [replace_acs_averages()]).
+#'
+#' @returns A data frame with the lower case table `universe`, the `weight`
+#'   ("housing" or "population"), and `notes`.
+#' @examples
+#' acs_universe_weights()
+#' @export
+acs_universe_weights <- function() {
+  weights <- utils::read.csv(
+    system.file("extdata", "acs_universe_weights.csv", package = "getACS"),
+    stringsAsFactors = FALSE
+  )
+
+  tibble::as_tibble(weights)
+}
+
+
+#' Calculate area estimates for one weight and one value of `extensive`
+#' @inheritParams use_area_xwalk
+#' @noRd
+use_area_xwalk_one <- function(
   data,
   area_xwalk,
   geography = "area",

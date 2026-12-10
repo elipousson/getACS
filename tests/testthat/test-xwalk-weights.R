@@ -1,0 +1,168 @@
+# Two tracts, two weights. Tract A has more population than housing weight in
+# area n1 so the choice of weight changes the result.
+weight_xwalk <- data.frame(
+  GEOID = c("A", "B"),
+  name = c("n1", "n1"),
+  perc_HOUSING20 = c(1, 0.5),
+  perc_POP20 = c(1, 0.1)
+)
+
+weight_data <- data.frame(
+  GEOID = rep(c("A", "B"), each = 2),
+  variable = rep(c("B25003_001", "B01003_001"), 2),
+  universe = rep(c("Households", "Total population"), 2),
+  estimate = c(10, 100, 20, 200),
+  moe = c(3, 10, 4, 20)
+)
+
+run_weights <- function(data = weight_data, ...) {
+  suppressMessages(
+    use_area_xwalk(
+      data,
+      weight_xwalk,
+      name_col = "name",
+      perc = FALSE,
+      digits = 2,
+      scale_moe = FALSE,
+      ...
+    )
+  )
+}
+
+weights <- c(housing = "perc_HOUSING20", population = "perc_POP20")
+
+test_that("acs_universe_weights() returns the shipped table", {
+  table <- acs_universe_weights()
+
+  expect_named(table, c("universe", "weight", "notes"))
+  expect_true(all(table$weight %in% c("housing", "population")))
+  expect_false(anyDuplicated(table$universe) > 0)
+  expect_equal(table$universe, tolower(table$universe))
+})
+
+test_that("a named weight_col picks the weight for each universe", {
+  out <- run_weights(weight_col = weights)
+
+  households <- out[out$variable == "B25003_001", ]
+  population <- out[out$variable == "B01003_001", ]
+
+  # Households: housing weights 1 and 0.5
+  expect_equal(households$estimate, 10 * 1 + 20 * 0.5)
+  # Population: population weights 1 and 0.1
+  expect_equal(population$estimate, 100 * 1 + 200 * 0.1)
+  expect_equal(households$weight, "housing")
+  expect_equal(population$weight, "population")
+})
+
+test_that("a single weight_col is unchanged and adds no weight column", {
+  out <- run_weights(weight_col = "perc_HOUSING20")
+
+  expect_false("weight" %in% names(out))
+  expect_equal(out$estimate, c(10 + 10, 100 + 100))
+})
+
+test_that("universe weights need a universe column and a weight for every universe", {
+  expect_error(
+    run_weights(weight_data[names(weight_data) != "universe"], weight_col = weights),
+    "universe"
+  )
+
+  unknown <- weight_data
+  unknown$universe[1:2] <- "Left-handed people"
+  expect_error(run_weights(unknown, weight_col = weights), "Left-handed people")
+
+  missing_weight <- weight_data
+  missing_weight$universe[1:2] <- NA_character_
+  expect_error(run_weights(missing_weight, weight_col = weights), "universe")
+})
+
+test_that("universe_weights can be replaced and its weights must be in weight_col", {
+  custom <- data.frame(
+    universe = c("households", "total population"),
+    weight = c("population", "population")
+  )
+
+  out <- run_weights(weight_col = weights, universe_weights = custom)
+  expect_equal(out$estimate[out$variable == "B25003_001"], 10 * 1 + 20 * 0.1)
+
+  bad <- data.frame(
+    universe = c("households", "total population"),
+    weight = c("land", "population")
+  )
+  expect_error(
+    run_weights(weight_col = weights, universe_weights = bad),
+    "land"
+  )
+})
+
+test_that("extensive can be a logical vector for mixed data", {
+  data <- weight_data
+  data$variable <- rep(c("count", "median"), 2)
+  data$universe <- "Households"
+
+  out <- run_weights(
+    data,
+    weight_col = "perc_HOUSING20",
+    extensive = data$variable == "count"
+  )
+
+  count <- out[out$variable == "count", ]
+  median <- out[out$variable == "median", ]
+
+  expect_equal(count$estimate, 10 + 20 * 0.5)
+  # Weighted mean of 100 and 200 with weights 1 and 0.5
+  expect_equal(median$estimate, round((100 * 1 + 200 * 0.5) / 1.5, 2))
+  expect_false(is.na(count$moe))
+  expect_false("moe" %in% names(median) && !is.na(median$moe))
+})
+
+test_that("extensive can be a function of the data", {
+  data <- weight_data
+  data$variable <- rep(c("count", "median"), 2)
+
+  out <- run_weights(
+    data,
+    weight_col = "perc_HOUSING20",
+    extensive = \(x) x$variable == "count"
+  )
+
+  expect_equal(out$estimate[out$variable == "count"], 10 + 20 * 0.5)
+})
+
+test_that("extensive must be TRUE, FALSE, or match the rows of data", {
+  expect_error(
+    run_weights(weight_col = "perc_HOUSING20", extensive = c(TRUE, FALSE)),
+    "extensive"
+  )
+  expect_error(
+    run_weights(weight_col = "perc_HOUSING20", extensive = "yes"),
+    "extensive"
+  )
+})
+
+test_that("use_area_xwalk() warns when summing intensive variables", {
+  data <- weight_data
+  data$simple_table_title <- rep(
+    c("Tenure", "Median Household Income in the Past 12 Months"),
+    2
+  )
+
+  expect_warning(
+    run_weights(data, weight_col = "perc_HOUSING20"),
+    "Median Household Income"
+  )
+
+  # No warning when the user says which variables are extensive
+  expect_no_warning(
+    run_weights(
+      data,
+      weight_col = "perc_HOUSING20",
+      extensive = !grepl("^Median", data$simple_table_title)
+    )
+  )
+  expect_no_warning(
+    run_weights(data, weight_col = "perc_HOUSING20", extensive = FALSE)
+  )
+  # No title columns to check
+  expect_no_warning(run_weights(weight_col = "perc_HOUSING20"))
+})

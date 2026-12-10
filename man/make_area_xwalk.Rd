@@ -50,6 +50,7 @@ use_area_xwalk(
   scale_moe = TRUE,
   reliability = FALSE,
   moe_level = 90,
+  universe_weights = acs_universe_weights(),
   call = caller_env()
 )
 }
@@ -68,7 +69,7 @@ be state name or state abbreviation.}
 subset for, or a vector of FIPS codes if you desire multiple counties.
 Can also be a county name or vector of names.}
 
-\item{year}{the data year; defaults to 2024}
+\item{year}{the data year; defaults to 2025}
 
 \item{name_col}{Name column in area.}
 
@@ -76,13 +77,16 @@ Can also be a county name or vector of names.}
 weighting. Generated weight_col used by \code{\link[=use_area_xwalk]{use_area_xwalk()}} should be the
 same as the weight_col for \code{\link[=make_area_xwalk]{make_area_xwalk()}} but include the "perc_"
 prefix. Defaults to "HOUSING20" for \code{\link[=make_block_xwalk]{make_block_xwalk()}} and
-"perc_HOUSING20" for \code{\link[=use_area_xwalk]{use_area_xwalk()}}.}
+"perc_HOUSING20" for \code{\link[=use_area_xwalk]{use_area_xwalk()}}. In \code{\link[=use_area_xwalk]{use_area_xwalk()}}, a named
+character vector such as \code{c(housing = "perc_HOUSING20", population = "perc_POP20")} chooses the weight for each variable from the universe of
+its table (see \code{\link[=acs_universe_weights]{acs_universe_weights()}}). The data must have a \code{universe}
+column and the output has a \code{weight} column with the name of the weight.}
 
 \item{geoid_col, tract_col}{GeoID for Census tract and Census tract ID column
 in block_xwalk}
 
 \item{by}{Specification of join variables in the format of c("block column
-name for tract" = "tract column name"). Passed to \code{\link[dplyr:mutate-joins]{dplyr::left_join()}}.}
+name for tract" = "tract column name"). Passed to \code{\link[dplyr:left_join]{dplyr::left_join()}}.}
 
 \item{suffix}{Suffixes added to the output to disambiguate column names from
 the block and tract data. Unused for 2020 data.}
@@ -91,8 +95,8 @@ the block and tract data. Unused for 2020 data.}
 "split" (default), "surface", or "centroid". "split" gives a block that
 crosses an area boundary to each area in proportion to the share of the
 block's area inside it. "surface" and "centroid" give each block entirely
-to the area containing its point (\code{\link[sf:geos_unary]{sf::st_point_on_surface()}}, a point
-guaranteed to be inside the block, or \code{\link[sf:geos_unary]{sf::st_centroid()}}), which is faster
+to the area containing its point (\code{\link[sf:st_point_on_surface]{sf::st_point_on_surface()}}, a point
+guaranteed to be inside the block, or \code{\link[sf:st_centroid]{sf::st_centroid()}}), which is faster
 but gives the whole weight of a boundary block to one area. "largest",
 which assigned each block to the area with the largest overlap, is
 deprecated: it is much slower and does not improve the weights.}
@@ -112,7 +116,13 @@ unrounded weighted sums.}
 weighted sums and re-calculate margin of error with
 \code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}. If \code{FALSE}, calculate new estimate values as
 weighted means (appropriate for ACS median variables) and drop the margin
-of error. \code{perc} is also always set to \code{FALSE} if extensive is \code{FALSE}.}
+of error. \code{perc} is also always set to \code{FALSE} if extensive is \code{FALSE}.
+\code{extensive} can also be a logical vector with one value for each row of
+\code{data} or a function that takes \code{data} and returns one, to combine
+variables that can be summed (counts) and variables that can't (medians,
+averages) in the same data. With the default \code{TRUE}, the function warns if
+the table title of any variable starts with "Median", "Average", "Mean",
+"Per capita", or "Gini".}
 
 \item{coverage}{If \code{TRUE} (default), the share of each tract's weight is
 calculated using all blocks in the tract, including blocks outside every
@@ -137,7 +147,7 @@ geometry as the input area. Defaults to \code{FALSE}.}
 \item{crs}{Coordinate reference system to use for input data. Recommended to
 set to a projected CRS if input area data is in a geographic CRS.}
 
-\item{make_valid}{Default \code{TRUE}. If \code{TRUE}, apply \code{\link[sf:valid]{sf::st_make_valid()}} to
+\item{make_valid}{Default \code{TRUE}. If \code{TRUE}, apply \code{\link[sf:st_make_valid]{sf::st_make_valid()}} to
 the input area geometry and to any sf or sfc object passed to the \code{erase}
 parameter. If this has any unexpected results, set \code{make_valid = FALSE} and
 prepare any invalid geometry before passing to this function.}
@@ -189,6 +199,10 @@ reliability value to estimate values based on the specified \code{moe_level}.}
 
 \item{moe_level}{The confidence level of the margin of error. Defaults to 90
 (which is the same default as \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}).}
+
+\item{universe_weights}{Data frame with the \code{universe} of each table and the
+\code{weight} to use for it. Only used if \code{weight_col} is named. Defaults to
+\code{\link[=acs_universe_weights]{acs_universe_weights()}}.}
 
 \item{call}{The execution environment of a currently
 running function, e.g. \code{caller_env()}. The function will be
