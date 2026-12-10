@@ -18,9 +18,8 @@ make_area_xwalk(
   tract_col = "TRACTCE20",
   by = c(TRACTCE20 = "TRACTCE"),
   suffix = c("_block", "_tract"),
-  split_blocks = TRUE,
+  placement = c("split", "surface", "centroid"),
   min_block_share = 0.01,
-  placement = c("surface", "centroid"),
   digits = 5,
   extensive = TRUE,
   coverage = TRUE,
@@ -88,23 +87,19 @@ name for tract" = "tract column name"). Passed to \code{\link[dplyr:mutate-joins
 \item{suffix}{Suffixes added to the output to disambiguate column names from
 the block and tract data. Unused for 2020 data.}
 
-\item{split_blocks}{If \code{TRUE} (default), split blocks that cross an area
-boundary between the areas by the share of the block's area in each. If
-\code{FALSE}, assign each block to the area containing its point (see
-\code{placement}), which is faster but gives the whole weight of a boundary
-block to one area.}
+\item{placement}{String with the method used to place each block in \code{area}:
+"split" (default), "surface", or "centroid". "split" gives a block that
+crosses an area boundary to each area in proportion to the share of the
+block's area inside it. "surface" and "centroid" give each block entirely
+to the area containing its point (\code{\link[sf:geos_unary]{sf::st_point_on_surface()}}, a point
+guaranteed to be inside the block, or \code{\link[sf:geos_unary]{sf::st_centroid()}}), which is faster
+but gives the whole weight of a boundary block to one area. "largest",
+which assigned each block to the area with the largest overlap, is
+deprecated: it is much slower and does not improve the weights.}
 
 \item{min_block_share}{Smallest share of a block (0 to 1) to assign to an
-area when \code{split_blocks = TRUE}. Smaller shares are dropped as slivers.
+area when \code{placement = "split"}. Smaller shares are dropped as slivers.
 Defaults to 0.01.}
-
-\item{placement}{String with the point used to place each block in \code{area}
-when \code{split_blocks = FALSE}: "surface" (default) uses
-\code{\link[sf:geos_unary]{sf::st_point_on_surface()}}, a point guaranteed to be inside the block, and
-"centroid" uses \code{\link[sf:geos_unary]{sf::st_centroid()}}. A block belongs to the area containing
-its point. "largest", which assigned each block to the area with the
-largest overlap, is deprecated: it is much slower and does not improve the
-weights.}
 
 \item{digits}{Digits to use for the share of each tract's weight (default 5).
 Rounding to fewer digits can set small shares to 0 or distort them by a
@@ -153,7 +148,7 @@ feature in \code{area}, "error" and "warn" report the overlap and "ignore"
 assigns each block to the first area containing it. In all three cases the
 estimates for the overlapping areas are too low. "all" assigns each block
 to every area containing it (with the share of the block in each area if
-\code{split_blocks = TRUE}), so the estimates for each area are valid but must
+\code{placement = "split"}), so the estimates for each area are valid but must
 not be summed across areas. The result has an "area_overlap"
 attribute with the overlap measurements. Features with the same \code{name_col}
 value are dissolved first so duplicates are never counted as overlaps.}
@@ -210,7 +205,7 @@ households, or "ALAND20" for land area). Using this function with other
 years, requires users to add population data to the block_xwalk as the
 \code{\link[tigris:blocks]{tigris::blocks()}} function only includes population and household count data
 for the 2020 year. Blocks entirely inside an area are assigned to it. By
-default (\code{split_blocks = TRUE}), a block that crosses an area boundary is
+default (\code{placement = "split"}), a block that crosses an area boundary is
 split between the areas by the share of the block's area in each, which
 assumes its weight is spread evenly over the block. By default, the function
 errors if more than slivers of \code{area} overlap (see \code{overlap} and

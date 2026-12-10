@@ -134,7 +134,7 @@ make_block_xwalk <- function(
 #' years, requires users to add population data to the block_xwalk as the
 #' [tigris::blocks()] function only includes population and household count data
 #' for the 2020 year. Blocks entirely inside an area are assigned to it. By
-#' default (`split_blocks = TRUE`), a block that crosses an area boundary is
+#' default (`placement = "split"`), a block that crosses an area boundary is
 #' split between the areas by the share of the block's area in each, which
 #' assumes its weight is spread evenly over the block. By default, the function
 #' errors if more than slivers of `area` overlap (see `overlap` and
@@ -173,21 +173,18 @@ make_block_xwalk <- function(
 #'   the geometry of the input sf is erased from area and block_xwalk. This
 #'   option is intended to support erasing open space or other non-developed
 #'   land as well as water areas.
-#' @param split_blocks If `TRUE` (default), split blocks that cross an area
-#'   boundary between the areas by the share of the block's area in each. If
-#'   `FALSE`, assign each block to the area containing its point (see
-#'   `placement`), which is faster but gives the whole weight of a boundary
-#'   block to one area.
+#' @param placement String with the method used to place each block in `area`:
+#'   "split" (default), "surface", or "centroid". "split" gives a block that
+#'   crosses an area boundary to each area in proportion to the share of the
+#'   block's area inside it. "surface" and "centroid" give each block entirely
+#'   to the area containing its point ([sf::st_point_on_surface()], a point
+#'   guaranteed to be inside the block, or [sf::st_centroid()]), which is faster
+#'   but gives the whole weight of a boundary block to one area. "largest",
+#'   which assigned each block to the area with the largest overlap, is
+#'   deprecated: it is much slower and does not improve the weights.
 #' @param min_block_share Smallest share of a block (0 to 1) to assign to an
-#'   area when `split_blocks = TRUE`. Smaller shares are dropped as slivers.
+#'   area when `placement = "split"`. Smaller shares are dropped as slivers.
 #'   Defaults to 0.01.
-#' @param placement String with the point used to place each block in `area`
-#'   when `split_blocks = FALSE`: "surface" (default) uses
-#'   [sf::st_point_on_surface()], a point guaranteed to be inside the block, and
-#'   "centroid" uses [sf::st_centroid()]. A block belongs to the area containing
-#'   its point. "largest", which assigned each block to the area with the
-#'   largest overlap, is deprecated: it is much slower and does not improve the
-#'   weights.
 #' @inheritParams tigris::erase_water
 #' @param keep_geometry If `TRUE`, area_xwalk is a sf object with the same
 #'   geometry as the input area. Defaults to `FALSE`.
@@ -203,7 +200,7 @@ make_block_xwalk <- function(
 #'   assigns each block to the first area containing it. In all three cases the
 #'   estimates for the overlapping areas are too low. "all" assigns each block
 #'   to every area containing it (with the share of the block in each area if
-#'   `split_blocks = TRUE`), so the estimates for each area are valid but must
+#'   `placement = "split"`), so the estimates for each area are valid but must
 #'   not be summed across areas. The result has an "area_overlap"
 #'   attribute with the overlap measurements. Features with the same `name_col`
 #'   value are dissolved first so duplicates are never counted as overlaps.
@@ -234,9 +231,8 @@ make_area_xwalk <- function(
   tract_col = "TRACTCE20",
   by = c("TRACTCE20" = "TRACTCE"),
   suffix = c("_block", "_tract"),
-  split_blocks = TRUE,
+  placement = c("split", "surface", "centroid"),
   min_block_share = 0.01,
-  placement = c("surface", "centroid"),
   digits = 5,
   extensive = TRUE,
   coverage = TRUE,
@@ -267,7 +263,6 @@ make_area_xwalk <- function(
 
   placement <- arg_match(placement)
   overlap <- arg_match(overlap)
-  check_bool(split_blocks)
   check_number_decimal(min_block_share, min = 0, max = 1)
 
   if (!has_name(area, name_col)) {
@@ -355,7 +350,6 @@ make_area_xwalk <- function(
     block_xwalk,
     area,
     name_col = name_col,
-    split = split_blocks,
     placement = placement,
     min_share = min_block_share,
     all_areas = overlap == "all",

@@ -121,14 +121,14 @@ make_rects <- function(x, nm) {
   )
 }
 
-test_that("make_area_xwalk() uses a surface point for each block by default", {
-  expect_equal(eval(formals(make_area_xwalk)$placement)[[1]], "surface")
+test_that("placement = 'surface' gives a block to the area containing its surface point", {
+  expect_equal(eval(formals(make_area_xwalk)$placement)[[1]], "split")
 
   # Area a covers 0 to 2.6: blocks 1 and 2 fully, and block 3 (2 to 3) by 60%
   # of its width but its surface point (2.5) is inside, so it goes to a.
   areas <- make_rects(list(c(0, 2.6), c(2.6, 4)), c("a", "b"))
 
-  xwalk <- run_xwalk(areas, coverage = FALSE, split_blocks = FALSE)
+  xwalk <- run_xwalk(areas, coverage = FALSE, placement = "surface")
 
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 3)
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 1)
@@ -141,11 +141,10 @@ test_that("placement = 'largest' is deprecated and works like 'surface'", {
     old <- run_xwalk(
       areas,
       coverage = FALSE,
-      placement = "largest",
-      split_blocks = FALSE
+      placement = "largest"
     )
   )
-  expect_equal(old, run_xwalk(areas, coverage = FALSE, split_blocks = FALSE))
+  expect_equal(old, run_xwalk(areas, coverage = FALSE, placement = "surface"))
 })
 
 test_that("coverage = TRUE counts blocks outside every area in each tract share", {
@@ -171,7 +170,7 @@ test_that("overlap = 'ignore' assigns a shared block to the first area only", {
   # Block 2 (1 to 2, surface point 1.5) is inside both areas
   areas <- make_rects(list(c(0, 2), c(1.2, 3)), c("a", "b"))
 
-  xwalk <- run_xwalk(areas, overlap = "ignore", split_blocks = FALSE)
+  xwalk <- run_xwalk(areas, overlap = "ignore", placement = "surface")
 
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 2)
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 1)
@@ -180,7 +179,7 @@ test_that("overlap = 'ignore' assigns a shared block to the first area only", {
 test_that("overlap = 'all' assigns a shared block to every area containing it", {
   areas <- make_rects(list(c(0, 2), c(1.2, 3)), c("a", "b"))
 
-  xwalk <- run_xwalk(areas, overlap = "all", split_blocks = FALSE)
+  xwalk <- run_xwalk(areas, overlap = "all", placement = "surface")
 
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 2)
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 2)
@@ -220,7 +219,7 @@ test_that("a block cut by an area boundary is split by its share of the block", 
   areas <- make_rects(list(c(0, 2.6), c(2.6, 4)), c("a", "b"))
 
   split <- run_xwalk(areas)
-  point <- run_xwalk(areas, split_blocks = FALSE)
+  point <- run_xwalk(areas, placement = "surface")
 
   expect_equal(split$HOUSING20[split$NAME == "a"], 2.6)
   expect_equal(split$HOUSING20[split$NAME == "b"], 1.4)
@@ -232,7 +231,7 @@ test_that("a block cut by an area boundary is split by its share of the block", 
 test_that("splitting gives the same weights when boundaries follow block edges", {
   areas <- make_rects(list(c(0, 2), c(2, 4)), c("a", "b"))
 
-  expect_equal(run_xwalk(areas), run_xwalk(areas, split_blocks = FALSE))
+  expect_equal(run_xwalk(areas), run_xwalk(areas, placement = "surface"))
 })
 
 test_that("split shares never add to more than one block for separate areas", {
@@ -285,9 +284,9 @@ test_that("overlap = 'ignore' never gives a block more than its full weight", {
   expect_lte(sum(xwalk$HOUSING20), 4)
 })
 
-test_that("split_blocks must be TRUE or FALSE", {
+test_that("placement and min_block_share are validated", {
   areas <- make_rects(list(c(0, 2)), "a")
 
-  expect_error(run_xwalk(areas, split_blocks = NA), "split_blocks")
+  expect_error(run_xwalk(areas, placement = "nearest"), "placement")
   expect_error(run_xwalk(areas, min_block_share = 2), "min_block_share")
 })

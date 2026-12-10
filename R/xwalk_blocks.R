@@ -1,21 +1,20 @@
 #' Assign blocks to areas
 #'
-#' By default (`split = TRUE`), a block entirely inside an area is assigned to
+#' By default (`placement = "split"`), a block entirely inside an area is assigned to
 #' that area. A block that crosses an area boundary is split: each area gets
 #' the share of the block's weight equal to the share of the block's area inside
 #' the area. This assumes the block's weight is spread evenly over its area.
 #' Only blocks that cross a boundary need to be intersected with the areas.
 #'
-#' If `split = FALSE`, a block belongs to the area containing its surface point
-#' (or centroid): a plain point-in-polygon join.
+#' If `placement` is "surface" or "centroid", a block belongs to the area
+#' containing its surface point or centroid: a plain point-in-polygon join.
 #'
 #' @param block_xwalk A sf object of blocks.
 #' @param area A sf object with a `name_col` column and one row per area.
-#' @param split If `TRUE` split blocks that cross area boundaries. If `FALSE`
-#'   use a block's point.
-#' @param placement "surface" or "centroid". Only used if `split = FALSE`.
+#' @param placement "split" to split blocks that cross area boundaries between
+#'   the areas, or "surface" or "centroid" to use a block's point.
 #' @param min_share Smallest share of a block (0 to 1) to assign to an area when
-#'   splitting. Smaller shares are dropped as slivers.
+#'   splitting (`placement = "split"`). Smaller shares are dropped as slivers.
 #' @param all_areas If `TRUE`, a block is assigned to every area it is in. If
 #'   `FALSE`, shares of a block are never more than 1 in total: a block is
 #'   assigned to the first area covering it.
@@ -32,8 +31,7 @@ assign_blocks_to_areas <- function(
   block_xwalk,
   area,
   name_col = "NAME",
-  split = TRUE,
-  placement = c("surface", "centroid"),
+  placement = c("split", "surface", "centroid"),
   min_share = 0.01,
   all_areas = FALSE,
   coverage = TRUE,
@@ -41,6 +39,7 @@ assign_blocks_to_areas <- function(
   call = caller_env()
 ) {
   placement <- arg_match(placement, error_call = call)
+  split <- placement == "split"
 
   block_xwalk[[".row"]] <- seq_len(nrow(block_xwalk))
   block_geometry <- sf::st_geometry(block_xwalk)
@@ -49,6 +48,7 @@ assign_blocks_to_areas <- function(
   block_points <- suppressWarnings(
     switch(
       placement,
+      split = ,
       surface = sf::st_point_on_surface(block_geometry),
       centroid = sf::st_centroid(block_geometry)
     )
