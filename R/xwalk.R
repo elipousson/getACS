@@ -778,6 +778,13 @@ summarise_weighted_sum <- function(
   na.rm = TRUE,
   digits = 2
 ) {
+  # Weighted estimates are made per row before summarising. Inside
+  # `summarise()`, `.data[[value_col]]` refers to the group total once it has
+  # been created, which would make zero-estimate detection depend on the
+  # rounded group total instead of each row.
+  weighted_col <- ".weighted_estimate"
+  data[[weighted_col]] <- data[[value_col]] * data[[weight_col]]
+
   dplyr::summarise(
     data,
     # Preserve NA values if value_col is all NA
@@ -785,7 +792,7 @@ summarise_weighted_sum <- function(
       all(is.na(.data[[value_col]])),
       NA_real_,
       round(
-        sum(.data[[value_col]] * .data[[weight_col]], na.rm = na.rm),
+        sum(.data[[weighted_col]], na.rm = na.rm),
         digits = digits
       )
     ),
@@ -794,9 +801,9 @@ summarise_weighted_sum <- function(
       all(is.na(.data[[moe_col]])),
       NA_real_,
       round(
-        moe_sum_ext(
+        tidycensus::moe_sum(
           moe = .data[[moe_col]],
-          estimate = .data[[value_col]] * .data[[weight_col]],
+          estimate = .data[[weighted_col]],
           na.rm = na.rm
         ),
         digits = digits
@@ -897,36 +904,6 @@ st_make_valid_union <- function(x, is_coverage = TRUE) {
   }
 
   sf::st_make_valid(x_union)
-}
-
-#' @noRd
-moe_sum_ext <- function(moe, estimate = NULL, na.rm = FALSE) {
-  if (is.null(estimate)) {
-    cli::cli_warn(
-      c(
-        "Estimates associated with the margins of error are not specified.",
-        "i" = "If this calculation involves multiple zero estimates, the derived margin of error will be unnaturally inflated."
-      )
-    )
-  }
-
-  forcalc <- moe
-
-  # ID those MOE values with 0 estimates
-  zeros <- estimate == 0 & !is.na(estimate)
-  moe_zeros <- moe[zeros & !is.na(moe)]
-
-  if (any(zeros)) {
-    # Use the largest MOE among zero estimates (per Census guidance) and combine with the non-zeros
-    forcalc <- c(
-      max(moe_zeros, na.rm = TRUE),
-      moe[!(zeros & !is.na(moe))]
-    )
-  }
-
-  squared <- purrr::map_dbl(forcalc, function(x) x^2)
-
-  sqrt(sum(squared, na.rm = na.rm))
 }
 
 #' Check if object is a sf object

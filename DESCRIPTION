@@ -29,7 +29,7 @@ Imports:
     stats,
     stringr,
     tibble,
-    tidycensus,
+    tidycensus (>= 2.0.0),
     tidyr,
     tidyselect,
     tigris (>= 2.1.1),
