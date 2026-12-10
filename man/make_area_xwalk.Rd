@@ -27,6 +27,8 @@ make_area_xwalk(
   keep_geometry = FALSE,
   crs = NULL,
   make_valid = TRUE,
+  overlap = c("error", "warn", "ignore"),
+  overlap_tolerance = 0.001,
   ...
 )
 
@@ -127,6 +129,17 @@ the input area geometry and to any sf or sfc object passed to the \code{erase}
 parameter. If this has any unexpected results, set \code{make_valid = FALSE} and
 prepare any invalid geometry before passing to this function.}
 
+\item{overlap}{One of "error" (default), "warn", or "ignore". Each block is
+assigned to a single area, so if features in \code{area} overlap, the estimates
+for every area involved are too low. Features with the same \code{name_col}
+value are dissolved before checking so duplicates are not counted as
+overlaps. If more than \code{overlap_tolerance} of the total area is covered by
+more than one feature, \code{overlap} sets whether to error, warn, or continue.}
+
+\item{overlap_tolerance}{Share of the total area (0 to 1) that may be covered
+by more than one feature before \code{overlap} applies. Defaults to 0.001 so
+boundary slivers are ignored.}
+
 \item{...}{Passed to \code{\link[=make_block_xwalk]{make_block_xwalk()}}.}
 
 \item{data}{A data frame downloaded with \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}.}
@@ -168,9 +181,9 @@ parameter (if \code{year = 2020}, use "POP20" for population, "HOUSING20" for
 households, or "ALAND20" for land area). Using this function with other
 years, requires users to add population data to the block_xwalk as the
 \code{\link[tigris:blocks]{tigris::blocks()}} function only includes population and household count data
-for the 2020 year. This function has also not been tested when areas include
-overlapping geometry and the results may be invalid for those overlapping
-areas if that is the case.
+for the 2020 year. Each block is assigned to a single area so results are
+invalid for areas that overlap. By default, the function errors if more than
+slivers of \code{area} overlap (see \code{overlap} and \code{overlap_tolerance}).
 }
 \details{
 Using an area crosswalk

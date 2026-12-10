@@ -133,9 +133,9 @@ make_block_xwalk <- function(
 #' households, or "ALAND20" for land area). Using this function with other
 #' years, requires users to add population data to the block_xwalk as the
 #' [tigris::blocks()] function only includes population and household count data
-#' for the 2020 year. This function has also not been tested when areas include
-#' overlapping geometry and the results may be invalid for those overlapping
-#' areas if that is the case.
+#' for the 2020 year. Each block is assigned to a single area so results are
+#' invalid for areas that overlap. By default, the function errors if more than
+#' slivers of `area` overlap (see `overlap` and `overlap_tolerance`).
 #'
 #' @inheritParams make_block_xwalk
 #' @param area A sf object with an arbitrary geography overlapping with the
@@ -181,6 +181,15 @@ make_block_xwalk <- function(
 #'   the input area geometry and to any sf or sfc object passed to the `erase`
 #'   parameter. If this has any unexpected results, set `make_valid = FALSE` and
 #'   prepare any invalid geometry before passing to this function.
+#' @param overlap One of "error" (default), "warn", or "ignore". Each block is
+#'   assigned to a single area, so if features in `area` overlap, the estimates
+#'   for every area involved are too low. Features with the same `name_col`
+#'   value are dissolved before checking so duplicates are not counted as
+#'   overlaps. If more than `overlap_tolerance` of the total area is covered by
+#'   more than one feature, `overlap` sets whether to error, warn, or continue.
+#' @param overlap_tolerance Share of the total area (0 to 1) that may be covered
+#'   by more than one feature before `overlap` applies. Defaults to 0.001 so
+#'   boundary slivers are ignored.
 #' @param ... Passed to [make_block_xwalk()].
 #' @inheritParams rlang::args_error_context
 #' @returns A tibble or a sf object.
@@ -214,6 +223,8 @@ make_area_xwalk <- function(
   keep_geometry = FALSE,
   crs = NULL,
   make_valid = TRUE,
+  overlap = c("error", "warn", "ignore"),
+  overlap_tolerance = 0.001,
   ...
 ) {
   check_string(name_col, allow_empty = FALSE)
@@ -249,6 +260,13 @@ make_area_xwalk <- function(
   }
 
   block_xwalk <- sf::st_transform(block_xwalk, crs = sf::st_crs(area))
+
+  check_area_overlap(
+    area,
+    name_col = name_col,
+    overlap = overlap,
+    overlap_tolerance = overlap_tolerance
+  )
 
   # Check if the geometry of area and block_xwalk intersects
   if (is_empty(unlist(sf::st_intersects(area, block_xwalk)))) {
