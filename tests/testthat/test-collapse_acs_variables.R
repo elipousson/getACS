@@ -48,3 +48,21 @@ test_that("collapse_acs_variables() keeps the MOE when only some inputs have one
   expect_equal(out$estimate, 60)
   expect_equal(out$moe, 5)
 })
+
+test_that("collapse_acs_variables() only supports extensive variables", {
+  data <- data.frame(
+    NAME = "a",
+    variable = c("B1_001", "B1_002"),
+    estimate = c(10, 20),
+    moe = c(3, 4)
+  )
+
+  expect_error(
+    collapse_acs_variables(data, "Group" = c("B1_001", "B1_002"), extensive = FALSE),
+    "extensive"
+  )
+  expect_error(
+    collapse_acs_variables(data, "Group" = c("B1_001", "B1_002"), extensive = NA),
+    "extensive"
+  )
+})

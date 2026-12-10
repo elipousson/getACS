@@ -643,6 +643,11 @@ rbind_area_coverage <- function(
 #' tracts. The weights themselves are treated as fixed, so uncertainty in how
 #' much of a tract's population lies within the area is not included.
 #'
+#' With `extensive = FALSE` (weighted means, e.g. of tract medians) the margin
+#' of error is dropped. A weighted mean of medians is not a median of the
+#' combined area, and the Census Bureau does not provide a formula for the
+#' margin of error of an aggregated median.
+#'
 #' The formula is an approximation that treats the tract estimates as
 #' independent. It ignores covariance between estimates and may over- or
 #' underestimate the true margin of error. The Variance Replicate Tables

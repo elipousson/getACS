@@ -37,8 +37,8 @@
 #'   of error falls below 1% and is rounded to 0 with the default number of
 #'   digits.
 #' @param digits Passed to [round()], Default: 2
-#' @param extensive Must be `TRUE`. If `FALSE` (not currently supported),
-#'   summarize collapsed variables using a weighted mean.
+#' @param extensive Must be `TRUE`. Collapsing intensive variables such as
+#'   medians or averages is not supported and `FALSE` is an error.
 #' @examples
 #' \dontrun{
 #' if (interactive()) {
@@ -108,24 +108,15 @@ collapse_acs_variables <- function(
 
   data <- dplyr::group_by(data, .data[[label_col]], .add = TRUE)
 
-  # TODO: Expose extensive parameter after implementing weighted mean summary
-  stopifnot(
-    is_true(extensive)
-  )
-
-  if (!extensive) {
-    data <- summarise_acs_intensive(
-      data = data,
-      name_col = name_col,
-      variable_col = variable_col,
-      label_col = label_col,
-      value_col = value_col,
-      moe_col = moe_col,
-      na.rm = na.rm,
-      digits = digits
+  if (!is_true(extensive)) {
+    cli_abort(
+      c(
+        "{.arg extensive} must be {.code TRUE}.",
+        "x" = "Collapsing intensive variables (e.g. medians or averages) is
+          not supported.",
+        "i" = "A sum of intensive variables is not meaningful."
+      )
     )
-
-    return(data)
   }
 
   summarise_acs_extensive(
@@ -270,41 +261,4 @@ summarise_acs_extensive <- function(
   }
 
   data
-}
-
-
-#' Summarise ACS data assuming intensive variables
-#'
-#' @importFrom dplyr summarise across
-#' @noRd
-summarise_acs_intensive <- function(
-  data,
-  name_col = "NAME",
-  variable_col = "variable",
-  label_col = "label",
-  value_col = "estimate",
-  moe_col = "moe",
-  na.rm = TRUE,
-  digits = 2
-) {
-  dplyr::summarise(
-    data,
-    "{variable_col}" := list(unique(.data[[variable_col]])),
-    # FIXME: This could be a weighted mean if some valid weight is included in
-    # the dataset. As is, these values may be invalid if the relative size of
-    # the collapsed groups is very different.
-    "{value_col}" := round(
-      mean(.data[[value_col]], na.rm = na.rm),
-      digits = digits
-    ),
-    dplyr::across(
-      -any_of(
-        c(name_col, label_col, variable_col, value_col, moe_col)
-      ),
-      function(x) {
-        list(unique(x))
-      }
-    ),
-    .groups = "drop"
-  )
 }

@@ -60,8 +60,8 @@ digits.}
 override existing groups. To add to the existing groups, use
 \code{.add = TRUE}.}
 
-\item{extensive}{Must be \code{TRUE}. If \code{FALSE} (not currently supported),
-summarize collapsed variables using a weighted mean.}
+\item{extensive}{Must be \code{TRUE}. Collapsing intensive variables such as
+medians or averages is not supported and \code{FALSE} is an error.}
 }
 \description{
 \code{\link[=collapse_acs_variables]{collapse_acs_variables()}} uses \code{\link[forcats:fct_collapse]{forcats::fct_collapse()}} to aggregated
