@@ -151,7 +151,9 @@ make_block_xwalk <- function(
 #' @param name_col Name column in area.
 #' @param geoid_col,tract_col GeoID for Census tract and Census tract ID column
 #'   in block_xwalk
-#' @param digits Digits to use for percent share of weight value.
+#' @param digits Digits to use for the share of each tract's weight (default 5).
+#'   Rounding to fewer digits can set small shares to 0 or distort them by a
+#'   large proportion, and shares then no longer sum to 1 within a tract.
 #' @param coverage If `TRUE` (default), it is assumed that area does not cover
 #'   the full extent of the block_xwalk and an additional feature is added with
 #'   the difference between the unioned area geometry and unioned block_xwalk
@@ -215,7 +217,7 @@ make_area_xwalk <- function(
   by = c("TRACTCE20" = "TRACTCE"),
   suffix = c("_block", "_tract"),
   placement = c("largest", "surface", "centroid"),
-  digits = 2,
+  digits = 5,
   extensive = TRUE,
   coverage = TRUE,
   erase = FALSE,
@@ -386,6 +388,16 @@ make_area_xwalk <- function(
     # Extract area_xwalk if area_xwalk_list is a single element list
     area_xwalk <- area_xwalk_list[[1]]
   }
+
+  # A tract and area with one weight but not another (e.g. population but no
+  # housing) is missing from the other weight's table so the join leaves `NA`.
+  # That is a zero weight: an `NA` weight is not recognized as zero when using
+  # the crosswalk.
+  weight_cols <- c(weight_col, paste0("perc_", weight_col))
+  area_xwalk[weight_cols] <- lapply(
+    area_xwalk[weight_cols],
+    function(x) dplyr::coalesce(x, 0)
+  )
 
   # Remove coverage geometry from area_xwalk
   if (is_true(coverage)) {
@@ -801,7 +813,13 @@ summarise_weighted_sum <- function(
   # been created, which would make zero-estimate detection depend on the
   # rounded group total instead of each row.
   weighted_col <- ".weighted_estimate"
+  moe_input_col <- ".moe_input"
   data[[weighted_col]] <- data[[value_col]] * data[[weight_col]]
+
+  # A row with a zero or missing weight is not part of the area so its MOE
+  # does not count (not even as a "zero estimate" MOE).
+  has_weight <- !is.na(data[[weight_col]]) & data[[weight_col]] > 0
+  data[[moe_input_col]] <- dplyr::if_else(has_weight, data[[moe_col]], NA_real_)
 
   dplyr::summarise(
     data,
@@ -815,12 +833,13 @@ summarise_weighted_sum <- function(
       )
     ),
     "{moe_col}" := if_else(
-      # Preseve NA values only if moe_col is all NA (e.g. county or state data)
-      all(is.na(.data[[moe_col]])),
+      # Preseve NA values if there is no MOE to sum (e.g. county or state data
+      # or no row with a weight)
+      all(is.na(.data[[moe_input_col]])),
       NA_real_,
       round(
         tidycensus::moe_sum(
-          moe = .data[[moe_col]],
+          moe = .data[[moe_input_col]],
           estimate = .data[[weighted_col]],
           na.rm = na.rm
         ),

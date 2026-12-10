@@ -19,7 +19,7 @@ make_area_xwalk(
   by = c(TRACTCE20 = "TRACTCE"),
   suffix = c("_block", "_tract"),
   placement = c("largest", "surface", "centroid"),
-  digits = 2,
+  digits = 5,
   extensive = TRUE,
   coverage = TRUE,
   erase = FALSE,
@@ -91,7 +91,9 @@ the block and tract data. Unused for 2020 data.}
 block_xwalk using \code{\link[sf:geos_unary]{sf::st_point_on_surface()}} and "centroid" uses
 \code{\link[sf:geos_unary]{sf::st_centroid()}}.}
 
-\item{digits}{Digits to use for percent share of weight value.}
+\item{digits}{Digits to use for the share of each tract's weight (default 5).
+Rounding to fewer digits can set small shares to 0 or distort them by a
+large proportion, and shares then no longer sum to 1 within a tract.}
 
 \item{extensive}{If \code{TRUE} (default) calculate new estimate values as
 weighted sums and re-calculate margin of error with

@@ -1,20 +1,3 @@
-square <- function(x0, y0 = 0, size = 2) {
-  sf::st_polygon(list(rbind(
-    c(x0, y0),
-    c(x0 + size, y0),
-    c(x0 + size, y0 + size),
-    c(x0, y0 + size),
-    c(x0, y0)
-  )))
-}
-
-make_areas <- function(x0, nm = c("a", "b")) {
-  sf::st_sf(
-    NAME = nm,
-    geometry = sf::st_sfc(lapply(x0, square), crs = 2804)
-  )
-}
-
 test_that("measure_area_overlap() reports the share of area covered more than once", {
   # Two 2 x 2 squares sharing a 1 x 2 strip: 2 of 6 units of union area
   result <- measure_area_overlap(make_areas(c(0, 1)))
@@ -71,21 +54,11 @@ test_that("check_area_overlap() validates its arguments", {
   expect_error(check_area_overlap(areas, overlap_tolerance = 2))
 })
 
-blocks <- sf::st_sf(
-  GEOID = paste0("b", 1:4),
-  TRACTCE20 = "000100",
-  HOUSING20 = c(10, 20, 30, 40),
-  geometry = sf::st_sfc(
-    lapply(c(0, 1, 2, 3), \(x) square(x, size = 1)),
-    crs = 2804
-  )
-)
-
 test_that("make_area_xwalk() errors on overlapping areas by default", {
   areas <- make_areas(c(0, 1.5), nm = c("a", "b"))
 
   expect_error(
-    make_area_xwalk(areas, block_xwalk = blocks, name_col = "NAME"),
+    make_area_xwalk(areas, block_xwalk = make_blocks(), name_col = "NAME"),
     "overlapping features"
   )
 })
@@ -97,7 +70,7 @@ test_that("make_area_xwalk() proceeds when overlap is a warning or ignored", {
     warned <- suppressMessages(
       make_area_xwalk(
         areas,
-        block_xwalk = blocks,
+        block_xwalk = make_blocks(),
         name_col = "NAME",
         overlap = "warn"
       )
@@ -112,7 +85,7 @@ test_that("make_area_xwalk() runs without overlap errors for separate areas", {
   areas <- make_areas(c(0, 2.5), nm = c("a", "b"))
 
   xwalk <- suppressMessages(
-    make_area_xwalk(areas, block_xwalk = blocks, name_col = "NAME")
+    make_area_xwalk(areas, block_xwalk = make_blocks(), name_col = "NAME")
   )
 
   expect_setequal(xwalk$NAME, c("a", "b"))
