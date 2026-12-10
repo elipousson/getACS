@@ -622,6 +622,43 @@ rbind_area_coverage <- function(
 #' should be based on household counts when aggregating a household-level
 #' variable and population counts when aggregating a individual-level variable.
 #'
+#' @section Margins of error:
+#'
+#' Aggregated estimates are weighted sums of the tract estimates. Margins of
+#' error follow the Census Bureau's method for aggregated counts: the square
+#' root of the sum of the squared margins of error (formula 1 in Chapter 8 of
+#' the ACS General Handbook, U.S. Census Bureau 2020). When several component
+#' estimates are zero, only the largest margin of error among them is included
+#' once (see [tidycensus::moe_sum()]). Tract estimates with a zero or missing
+#' weight do not contribute.
+#'
+#' By default (`scale_moe = TRUE`) the margin of error of each tract is first
+#' multiplied by the tract's weight (the share of the tract assigned to the
+#' area). This follows from the standard error of a constant multiple of an
+#' estimate being the constant times the standard error. It is also the
+#' approach used by other tools that apportion tract data, but the ACS handbook
+#' and worked examples do not address tracts that are only partly within an
+#' area. Set `scale_moe = FALSE` to use each tract's full margin of error, which
+#' gives larger margins of error when areas include small shares of many
+#' tracts. The weights themselves are treated as fixed, so uncertainty in how
+#' much of a tract's population lies within the area is not included.
+#'
+#' The formula is an approximation that treats the tract estimates as
+#' independent. It ignores covariance between estimates and may over- or
+#' underestimate the true margin of error. The Variance Replicate Tables
+#' described in the handbook are the Census Bureau's method for including
+#' covariance.
+#'
+#' @references
+#' U.S. Census Bureau (2020). *Understanding and Using American Community
+#' Survey Data: What All Data Users Need to Know*. Chapter 8, "Calculating
+#' Measures of Error for Derived Estimates," pp. 59-67.
+#' <https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf>
+#'
+#' U.S. Census Bureau (2019). *Worked Examples for Approximating Standard
+#' Errors Using American Community Survey Data*.
+#' <https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf>
+#'
 #' @param area_xwalk A area crosswalk data frame created with
 #'   [make_area_xwalk()]. Required for [use_area_xwalk()].
 #' @param geography A character string used as general description for area
@@ -634,6 +671,11 @@ rbind_area_coverage <- function(
 #'   [tidycensus::moe_sum()]. If `FALSE`, calculate new estimate values as
 #'   weighted means (appropriate for ACS median variables) and drop the margin
 #'   of error. `perc` is also always set to `FALSE` if extensive is `FALSE`.
+#' @param scale_moe If `TRUE` (default) and `extensive = TRUE`, multiply each
+#'   tract's margin of error by its weight (`weight_col`) before combining
+#'   margins of error. If `FALSE`, use each tract's full margin of error. See
+#'   the "Margins of error" section. `weight_col` must be a share between 0
+#'   and 1.
 #' @rdname make_area_xwalk
 #' @inheritParams label_acs_metadata
 #' @export
@@ -654,10 +696,12 @@ use_area_xwalk <- function(
   digits = 0,
   perc = TRUE,
   extensive = TRUE,
+  scale_moe = TRUE,
   reliability = FALSE,
   moe_level = 90,
   call = caller_env()
 ) {
+  check_bool(scale_moe, call = call)
   check_data_frame(area_xwalk, call = call)
   check_data_frame(data, call = call)
   check_has_name(area_xwalk, c(geoid_col, weight_col), call = call)
@@ -713,7 +757,8 @@ use_area_xwalk <- function(
       value_col = value_col,
       moe_col = moe_col,
       name_col = name_col,
-      digits = digits
+      digits = digits,
+      scale_moe = scale_moe
     )
   } else if (is_false(extensive)) {
     area_data <- summarise_weighted_mean(
@@ -806,7 +851,8 @@ summarise_weighted_sum <- function(
   value_col = "estimate",
   moe_col = "moe",
   na.rm = TRUE,
-  digits = 2
+  digits = 2,
+  scale_moe = TRUE
 ) {
   # Weighted estimates are made per row before summarising. Inside
   # `summarise()`, `.data[[value_col]]` refers to the group total once it has
@@ -819,7 +865,16 @@ summarise_weighted_sum <- function(
   # A row with a zero or missing weight is not part of the area so its MOE
   # does not count (not even as a "zero estimate" MOE).
   has_weight <- !is.na(data[[weight_col]]) & data[[weight_col]] > 0
-  data[[moe_input_col]] <- dplyr::if_else(has_weight, data[[moe_col]], NA_real_)
+  moe_input <- data[[moe_col]]
+
+  # The standard error of a constant multiple of an estimate is the constant
+  # times the standard error, so the MOE of a weighted estimate is the MOE
+  # times the weight.
+  if (scale_moe) {
+    moe_input <- moe_input * data[[weight_col]]
+  }
+
+  data[[moe_input_col]] <- dplyr::if_else(has_weight, moe_input, NA_real_)
 
   dplyr::summarise(
     data,

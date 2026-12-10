@@ -46,6 +46,7 @@ use_area_xwalk(
   digits = 0,
   perc = TRUE,
   extensive = TRUE,
+  scale_moe = TRUE,
   reliability = FALSE,
   moe_level = 90,
   call = caller_env()
@@ -163,6 +164,12 @@ each estimate as a percent share of the denominator value and use
 \code{\link[tidycensus:moe_prop]{tidycensus::moe_prop()}} to calculate a new margin of error for the percent
 estimate.}
 
+\item{scale_moe}{If \code{TRUE} (default) and \code{extensive = TRUE}, multiply each
+tract's margin of error by its weight (\code{weight_col}) before combining
+margins of error. If \code{FALSE}, use each tract's full margin of error. See
+the "Margins of error" section. \code{weight_col} must be a share between 0
+and 1.}
+
 \item{reliability}{If \code{TRUE}, use \code{\link[=assign_acs_reliability]{assign_acs_reliability()}} to assign a
 reliability value to estimate values based on the specified \code{moe_level}.}
 
@@ -202,6 +209,45 @@ for the Median Year Built variable. Ideally, the weight used for aggregation
 should be based on household counts when aggregating a household-level
 variable and population counts when aggregating a individual-level variable.
 }
+\section{Margins of error}{
+
+Aggregated estimates are weighted sums of the tract estimates. Margins of
+error follow the Census Bureau's method for aggregated counts: the square
+root of the sum of the squared margins of error (formula 1 in Chapter 8 of
+the ACS General Handbook, U.S. Census Bureau 2020). When several component
+estimates are zero, only the largest margin of error among them is included
+once (see \code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}). Tract estimates with a zero or missing
+weight do not contribute.
+
+By default (\code{scale_moe = TRUE}) the margin of error of each tract is first
+multiplied by the tract's weight (the share of the tract assigned to the
+area). This follows from the standard error of a constant multiple of an
+estimate being the constant times the standard error. It is also the
+approach used by other tools that apportion tract data, but the ACS handbook
+and worked examples do not address tracts that are only partly within an
+area. Set \code{scale_moe = FALSE} to use each tract's full margin of error, which
+gives larger margins of error when areas include small shares of many
+tracts. The weights themselves are treated as fixed, so uncertainty in how
+much of a tract's population lies within the area is not included.
+
+The formula is an approximation that treats the tract estimates as
+independent. It ignores covariance between estimates and may over- or
+underestimate the true margin of error. The Variance Replicate Tables
+described in the handbook are the Census Bureau's method for including
+covariance.
+}
+
+\references{
+U.S. Census Bureau (2020). \emph{Understanding and Using American Community
+Survey Data: What All Data Users Need to Know}. Chapter 8, "Calculating
+Measures of Error for Derived Estimates," pp. 59-67.
+\url{https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf}
+
+U.S. Census Bureau (2019). \emph{Worked Examples for Approximating Standard
+Errors Using American Community Survey Data}.
+\url{https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf}
+}
+
 \seealso{
 \code{\link[tidycensus:interpolate_pw]{tidycensus::interpolate_pw()}}, \code{\link[areal:aw_interpolate]{areal::aw_interpolate()}}
 }

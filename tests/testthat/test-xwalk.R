@@ -52,7 +52,7 @@ test_that("summarise_weighted_sum() tests zero estimates per row, not on the rou
     perc_HOUSING20 = c(0.1, 0.1)
   )
 
-  out <- summarise_weighted_sum(area_data, digits = 0)
+  out <- summarise_weighted_sum(area_data, digits = 0, scale_moe = FALSE)
 
   expect_equal(out$estimate, 0)
   expect_equal(out$moe, 50)
@@ -157,4 +157,77 @@ test_that("make_area_xwalk() gives a zero weight, not NA, when a tract has one w
   expect_equal(area_b$HOUSING20, 0)
   expect_equal(area_b$perc_HOUSING20, 0)
   expect_false(anyNA(xwalk))
+})
+
+test_that("summarise_weighted_sum() scales each MOE by its weight by default", {
+  area_data <- data.frame(
+    NAME = "a",
+    variable = "v",
+    estimate = c(10, 10),
+    moe = c(30, 40),
+    perc_HOUSING20 = c(0.5, 0.1)
+  )
+
+  scaled <- summarise_weighted_sum(area_data, digits = 2)
+  unscaled <- summarise_weighted_sum(area_data, digits = 2, scale_moe = FALSE)
+
+  expect_equal(scaled$estimate, 6)
+  expect_equal(scaled$moe, round(sqrt((0.5 * 30)^2 + (0.1 * 40)^2), 2))
+  expect_equal(unscaled$moe, 50)
+})
+
+test_that("a tract entirely within an area keeps its full MOE when scaled", {
+  area_data <- data.frame(
+    NAME = "a",
+    variable = "v",
+    estimate = c(10, 20),
+    moe = c(3, 4),
+    perc_HOUSING20 = c(1, 1)
+  )
+
+  expect_equal(summarise_weighted_sum(area_data)$moe, 5)
+})
+
+test_that("scaled zero estimates contribute their largest scaled MOE once", {
+  area_data <- data.frame(
+    NAME = "a",
+    variable = "v",
+    estimate = c(0, 0, 10),
+    moe = c(10, 20, 3),
+    perc_HOUSING20 = c(0.5, 0.5, 1)
+  )
+
+  out <- summarise_weighted_sum(area_data, digits = 2)
+
+  expect_equal(out$moe, round(sqrt(10^2 + 3^2), 2))
+})
+
+test_that("use_area_xwalk() passes scale_moe to the summary", {
+  area_xwalk <- data.frame(
+    GEOID = c("A", "B"),
+    name = c("n1", "n1"),
+    perc_population = c(1, 0.5)
+  )
+  data <- data.frame(
+    GEOID = c("A", "B"),
+    variable = "v1",
+    estimate = c(10, 20),
+    moe = c(3, 8)
+  )
+
+  run <- function(...) {
+    suppressMessages(
+      use_area_xwalk(
+        data,
+        area_xwalk,
+        name_col = "name",
+        weight_col = "perc_population",
+        perc = FALSE,
+        ...
+      )
+    )
+  }
+
+  expect_equal(run()$moe, round(sqrt(3^2 + (0.5 * 8)^2)))
+  expect_equal(run(scale_moe = FALSE)$moe, round(sqrt(3^2 + 8^2)))
 })

@@ -93,6 +93,25 @@ if (interactive()) {
 }
 }
 }
+\section{Margins of error}{
+
+Margins of error of collapsed estimates are calculated as the square root of
+the sum of the squared margins of error of the component estimates (formula 1
+in Chapter 8 of the ACS General Handbook, U.S. Census Bureau 2020), with only
+the largest margin of error counted once among zero estimates (see
+\code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}). This assumes the component estimates are
+independent. Margins of error for percent columns are summed the same way
+rather than calculated with the handbook's formula for proportions (formula
+6), so they are approximate.
+}
+
+\references{
+U.S. Census Bureau (2020). \emph{Understanding and Using American Community
+Survey Data: What All Data Users Need to Know}. Chapter 8, "Calculating
+Measures of Error for Derived Estimates," pp. 59-67.
+\url{https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf}
+}
+
 \seealso{
 \code{\link[forcats:fct_collapse]{forcats::fct_collapse()}}, \code{\link[camiller:add_grps]{camiller::add_grps()}}
 }
