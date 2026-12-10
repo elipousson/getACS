@@ -1,51 +1,128 @@
-#' Assign blocks to areas using each block's surface point
+#' Assign blocks to areas
 #'
-#' A block belongs to an area if its surface point (a point guaranteed to lie
-#' inside the block) or centroid is within the area. This is a plain
-#' point-in-polygon join, which is much faster than finding the area that
-#' covers the largest part of each block.
+#' By default (`split = TRUE`), a block entirely inside an area is assigned to
+#' that area. A block that crosses an area boundary is split: each area gets
+#' the share of the block's weight equal to the share of the block's area inside
+#' the area. This assumes the block's weight is spread evenly over its area.
+#' Only blocks that cross a boundary need to be intersected with the areas.
+#'
+#' If `split = FALSE`, a block belongs to the area containing its surface point
+#' (or centroid): a plain point-in-polygon join.
 #'
 #' @param block_xwalk A sf object of blocks.
 #' @param area A sf object with a `name_col` column and one row per area.
-#' @param placement "surface" or "centroid".
-#' @param all_areas If `TRUE`, a block is assigned to every area containing its
-#'   point. If `FALSE`, a block is assigned to the first area containing it.
+#' @param split If `TRUE` split blocks that cross area boundaries. If `FALSE`
+#'   use a block's point.
+#' @param placement "surface" or "centroid". Only used if `split = FALSE`.
+#' @param min_share Smallest share of a block (0 to 1) to assign to an area when
+#'   splitting. Smaller shares are dropped as slivers.
+#' @param all_areas If `TRUE`, a block is assigned to every area it is in. If
+#'   `FALSE`, shares of a block are never more than 1 in total: a block is
+#'   assigned to the first area covering it.
 #' @param coverage `TRUE`, `FALSE`, or a sf or sfc object. If `TRUE`, every
 #'   block counts toward the denominator of its tract share. If `FALSE`, only
-#'   blocks assigned to an area count. If a sf or sfc object, blocks assigned to
-#'   an area and blocks with a point inside the object count.
+#'   the share of each block inside an area counts. If a sf or sfc object, a
+#'   block also counts fully if its point is inside the object.
 #' @returns A list with `area_blocks`, one row for each block and area (without
-#'   geometry), and `denominator_blocks`, one row for each block that counts
-#'   toward its tract's weight (without geometry).
+#'   geometry) with the share of the block (`.share`) in the area, and
+#'   `denominator_blocks`, one row for each block that counts toward its
+#'   tract's weight with the share (`.share`) that counts.
 #' @noRd
 assign_blocks_to_areas <- function(
   block_xwalk,
   area,
   name_col = "NAME",
+  split = TRUE,
   placement = c("surface", "centroid"),
+  min_share = 0.01,
   all_areas = FALSE,
   coverage = TRUE,
+  make_valid = TRUE,
   call = caller_env()
 ) {
   placement <- arg_match(placement, error_call = call)
 
   block_xwalk[[".row"]] <- seq_len(nrow(block_xwalk))
-  block_points <- sf::st_geometry(block_xwalk)
+  block_geometry <- sf::st_geometry(block_xwalk)
+  area_names <- area[[name_col]]
 
   block_points <- suppressWarnings(
     switch(
       placement,
-      surface = sf::st_point_on_surface(block_points),
-      centroid = sf::st_centroid(block_points)
+      surface = sf::st_point_on_surface(block_geometry),
+      centroid = sf::st_centroid(block_geometry)
     )
   )
 
+  if (split) {
+    area_blocks <- split_blocks_by_area(
+      block_geometry,
+      area = area,
+      name_col = name_col,
+      min_share = min_share,
+      all_areas = all_areas,
+      make_valid = make_valid
+    )
+  } else {
+    area_blocks <- point_blocks_by_area(
+      block_points,
+      area = area,
+      name_col = name_col,
+      all_areas = all_areas
+    )
+  }
+
+  blocks <- sf::st_drop_geometry(block_xwalk)
+  # The area name replaces any column of the same name from the blocks
+  blocks[[name_col]] <- NULL
+
+  # Share of each block inside any area (at most 1)
+  block_share <- tapply(area_blocks[[".share"]], area_blocks[[".row"]], sum)
+  inside_share <- pmin(
+    unname(block_share[match(blocks[[".row"]], as.integer(names(block_share)))]),
+    1
+  )
+  inside_share[is.na(inside_share)] <- 0
+
+  if (is_true(coverage)) {
+    denominator_share <- rep(1, nrow(blocks))
+  } else if (is_false(coverage)) {
+    denominator_share <- inside_share
+  } else {
+    coverage <- sf::st_transform(
+      sf::st_union(sf::st_geometry(coverage)),
+      sf::st_crs(area)
+    )
+
+    in_coverage <- lengths(sf::st_intersects(block_points, coverage)) > 0
+    denominator_share <- pmax(inside_share, as.numeric(in_coverage))
+  }
+
+  denominator_blocks <- blocks
+  denominator_blocks[[".share"]] <- denominator_share
+  denominator_blocks <- denominator_blocks[denominator_share > 0, , drop = FALSE]
+
+  list(
+    area_blocks = dplyr::left_join(area_blocks, blocks, by = ".row"),
+    denominator_blocks = denominator_blocks
+  )
+}
+
+#' Place each block in the area containing its point
+#' @param block_points A sfc of points, one for each block.
+#' @returns A data frame with `.row`, the area name, and `.share` (always 1).
+#' @noRd
+point_blocks_by_area <- function(
+  block_points,
+  area,
+  name_col = "NAME",
+  all_areas = FALSE
+) {
   block_points <- sf::st_sf(
-    .row = block_xwalk[[".row"]],
+    .row = seq_along(block_points),
     geometry = block_points
   )
 
-  # One row for every block and area containing the point
   joined <- sf::st_drop_geometry(
     suppressWarnings(
       sf::st_join(
@@ -62,31 +139,103 @@ assign_blocks_to_areas <- function(
   }
 
   joined <- joined[!is.na(joined[[name_col]]), , drop = FALSE]
+  joined[[".share"]] <- 1
+  joined
+}
 
-  blocks <- sf::st_drop_geometry(block_xwalk)
-  # The area name replaces any column of the same name from the blocks
-  blocks[[name_col]] <- NULL
+#' Split each block between the areas it is in
+#'
+#' @param block_geometry A sfc of block polygons.
+#' @inheritParams assign_blocks_to_areas
+#' @returns A data frame with `.row` (position in `block_geometry`), the area
+#'   name, and `.share`, the share of the block's area in the area.
+#' @noRd
+split_blocks_by_area <- function(
+  block_geometry,
+  area,
+  name_col = "NAME",
+  min_share = 0.01,
+  all_areas = FALSE,
+  make_valid = TRUE
+) {
+  area_names <- area[[name_col]]
+  area_geometry <- sf::st_geometry(area)
 
-  in_area <- blocks[[".row"]] %in% joined[[".row"]]
+  covered_by <- sf::st_covered_by(block_geometry, area_geometry)
+  intersects <- sf::st_intersects(block_geometry, area_geometry)
 
-  if (is_true(coverage)) {
-    in_denominator <- rep(TRUE, nrow(blocks))
-  } else if (is_false(coverage)) {
-    in_denominator <- in_area
-  } else {
-    coverage <- sf::st_transform(
-      sf::st_union(sf::st_geometry(coverage)),
-      sf::st_crs(area)
-    )
+  # Blocks entirely inside an area: the whole block (to the first area if
+  # areas overlap and `all_areas` is `FALSE`)
+  whole <- lapply(
+    covered_by,
+    function(i) if (all_areas) i else utils::head(i, 1)
+  )
 
-    in_coverage <- lengths(sf::st_intersects(block_points, coverage)) > 0
-    in_denominator <- in_area | in_coverage
+  whole_blocks <- data.frame(
+    .row = rep(seq_along(whole), lengths(whole)),
+    .area = unlist(whole, use.names = FALSE),
+    .share = rep(1, sum(lengths(whole)))
+  )
+
+  # Areas a block is in part, but not entirely. If `all_areas` is `FALSE`, a
+  # block entirely inside an area does not need splitting.
+  partial <- Map(setdiff, intersects, covered_by)
+
+  if (!all_areas) {
+    partial[lengths(covered_by) > 0] <- list(integer())
   }
 
-  list(
-    area_blocks = dplyr::left_join(joined, blocks, by = ".row"),
-    denominator_blocks = blocks[in_denominator, , drop = FALSE]
+  boundary_rows <- which(lengths(partial) > 0)
+
+  split_blocks <- data.frame(
+    .row = integer(),
+    .area = integer(),
+    .share = numeric()
   )
+
+  if (length(boundary_rows) > 0) {
+    boundary <- sf::st_sf(
+      .row = boundary_rows,
+      geometry = block_geometry[boundary_rows]
+    )
+
+    if (make_valid) {
+      boundary <- sf::st_make_valid(boundary)
+    }
+
+    boundary_area <- as.numeric(sf::st_area(boundary))
+    area_ids <- sf::st_sf(.area = seq_along(area_geometry), geometry = area_geometry)
+
+    pieces <- suppressWarnings(sf::st_intersection(boundary, area_ids))
+    piece_share <- as.numeric(sf::st_area(pieces)) /
+      boundary_area[match(pieces[[".row"]], boundary[[".row"]])]
+
+    split_blocks <- data.frame(
+      .row = pieces[[".row"]],
+      .area = pieces[[".area"]],
+      .share = piece_share
+    )
+
+    # Keep only areas the block is in part (not those it is entirely in)
+    keep <- paste(split_blocks$.row, split_blocks$.area) %in%
+      paste(
+        rep(seq_along(partial), lengths(partial)),
+        unlist(partial, use.names = FALSE)
+      )
+
+    split_blocks <- split_blocks[keep & split_blocks$.share >= min_share, ]
+
+    # Without overlap, a block's shares add to at most 1
+    if (!all_areas && nrow(split_blocks) > 0) {
+      total <- stats::ave(split_blocks$.share, split_blocks$.row, FUN = sum)
+      split_blocks$.share <- split_blocks$.share / pmax(total, 1)
+    }
+  }
+
+  out <- rbind(whole_blocks, split_blocks)
+  out[[name_col]] <- area_names[out$.area]
+  out[[".area"]] <- NULL
+  out[order(out[[".row"]]), c(".row", name_col, ".share"), drop = FALSE]
 }
 
 #' Summarise the share of each tract's weight in each area
@@ -112,16 +261,17 @@ summarise_area_weight <- function(
 
   has_weight <- !is.na(area_blocks[[weight_col]]) & area_blocks[[weight_col]] > 0
 
+  # Each block counts for the share of it that is in the area
   area_weight <- dplyr::as_tibble(area_blocks[has_weight, , drop = FALSE])
   area_weight <- dplyr::summarise(
     area_weight,
-    "{weight_col}" := sum(.data[[weight_col]], na.rm = TRUE),
+    "{weight_col}" := sum(.data[[weight_col]] * .data[[".share"]], na.rm = TRUE),
     .by = all_of(c(geoid_col, tract_col, name_col))
   )
 
   tract_weight <- dplyr::summarise(
-    denominator_blocks,
-    .tract_weight = sum(.data[[weight_col]], na.rm = TRUE),
+    dplyr::as_tibble(denominator_blocks),
+    .tract_weight = sum(.data[[weight_col]] * .data[[".share"]], na.rm = TRUE),
     .by = all_of(c(geoid_col, tract_col))
   )
 

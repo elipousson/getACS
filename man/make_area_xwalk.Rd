@@ -18,6 +18,8 @@ make_area_xwalk(
   tract_col = "TRACTCE20",
   by = c(TRACTCE20 = "TRACTCE"),
   suffix = c("_block", "_tract"),
+  split_blocks = TRUE,
+  min_block_share = 0.01,
   placement = c("surface", "centroid"),
   digits = 5,
   extensive = TRUE,
@@ -86,12 +88,23 @@ name for tract" = "tract column name"). Passed to \code{\link[dplyr:mutate-joins
 \item{suffix}{Suffixes added to the output to disambiguate column names from
 the block and tract data. Unused for 2020 data.}
 
-\item{placement}{String with the point used to place each block in \code{area}:
-"surface" (default) uses \code{\link[sf:geos_unary]{sf::st_point_on_surface()}}, a point guaranteed
-to be inside the block, and "centroid" uses \code{\link[sf:geos_unary]{sf::st_centroid()}}. A block
-belongs to the area containing its point. "largest", which assigned each
-block to the area with the largest overlap, is deprecated: it is much
-slower and does not improve the weights.}
+\item{split_blocks}{If \code{TRUE} (default), split blocks that cross an area
+boundary between the areas by the share of the block's area in each. If
+\code{FALSE}, assign each block to the area containing its point (see
+\code{placement}), which is faster but gives the whole weight of a boundary
+block to one area.}
+
+\item{min_block_share}{Smallest share of a block (0 to 1) to assign to an
+area when \code{split_blocks = TRUE}. Smaller shares are dropped as slivers.
+Defaults to 0.01.}
+
+\item{placement}{String with the point used to place each block in \code{area}
+when \code{split_blocks = FALSE}: "surface" (default) uses
+\code{\link[sf:geos_unary]{sf::st_point_on_surface()}}, a point guaranteed to be inside the block, and
+"centroid" uses \code{\link[sf:geos_unary]{sf::st_centroid()}}. A block belongs to the area containing
+its point. "largest", which assigned each block to the area with the
+largest overlap, is deprecated: it is much slower and does not improve the
+weights.}
 
 \item{digits}{Digits to use for the share of each tract's weight (default 5).
 Rounding to fewer digits can set small shares to 0 or distort them by a
@@ -110,8 +123,8 @@ of error. \code{perc} is also always set to \code{FALSE} if extensive is \code{F
 calculated using all blocks in the tract, including blocks outside every
 feature in \code{area}. Use this when \code{area} does not cover the full extent of
 \code{block_xwalk} so the shares reflect the part of the tract inside \code{area}. If
-\code{FALSE}, only blocks inside \code{area} are used so shares add to 1 for every
-tract in \code{area}. \code{coverage} can also be a \code{sf} or \code{sfc} object. Blocks
+\code{FALSE}, only the part of each block inside \code{area} is used so shares add to
+1 for every tract in \code{area}. \code{coverage} can also be a \code{sf} or \code{sfc} object. Blocks
 inside \code{area} or inside this geometry are used, which may be useful in some
 limited cases.}
 
@@ -139,8 +152,9 @@ than \code{overlap_tolerance} of the total area is covered by more than one
 feature in \code{area}, "error" and "warn" report the overlap and "ignore"
 assigns each block to the first area containing it. In all three cases the
 estimates for the overlapping areas are too low. "all" assigns each block
-to every area containing it, so the estimates for each area are valid but
-must not be summed across areas. The result has an "area_overlap"
+to every area containing it (with the share of the block in each area if
+\code{split_blocks = TRUE}), so the estimates for each area are valid but must
+not be summed across areas. The result has an "area_overlap"
 attribute with the overlap measurements. Features with the same \code{name_col}
 value are dissolved first so duplicates are never counted as overlaps.}
 
@@ -195,9 +209,11 @@ parameter (if \code{year = 2020}, use "POP20" for population, "HOUSING20" for
 households, or "ALAND20" for land area). Using this function with other
 years, requires users to add population data to the block_xwalk as the
 \code{\link[tigris:blocks]{tigris::blocks()}} function only includes population and household count data
-for the 2020 year. Each block is placed in \code{area} using its surface point so
-it belongs to any area containing that point. By default, the function errors
-if more than slivers of \code{area} overlap (see \code{overlap} and
+for the 2020 year. Blocks entirely inside an area are assigned to it. By
+default (\code{split_blocks = TRUE}), a block that crosses an area boundary is
+split between the areas by the share of the block's area in each, which
+assumes its weight is spread evenly over the block. By default, the function
+errors if more than slivers of \code{area} overlap (see \code{overlap} and
 \code{overlap_tolerance}).
 }
 \details{
