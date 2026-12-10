@@ -62,7 +62,7 @@ join_acs_percent <- function(
       digits = digits
     ),
     "{perc_cols[[2]]}" := round(
-      tidycensus::moe_prop(
+      moe_prop_handbook(
         .data[[value_col]],
         .data[[denominator_value_col]],
         .data[[moe_col]],
@@ -72,6 +72,23 @@ join_acs_percent <- function(
     ),
     .after = dplyr::all_of(moe_col)
   )
+}
+
+#' Margin of error of a proportion
+#'
+#' [tidycensus::moe_prop()] uses the proportion formula (formula 6 in Chapter 8
+#' of the ACS General Handbook) only if the value under the square root is
+#' positive. If it is exactly zero, for example when the numerator is the
+#' denominator, the formula gives a margin of error of 0 but
+#' [tidycensus::moe_prop()] switches to the ratio formula.
+#' @noRd
+moe_prop_handbook <- function(num, denom, moe_num, moe_denom) {
+  result <- tidycensus::moe_prop(num, denom, moe_num, moe_denom)
+
+  radicand <- moe_num^2 - (num / denom)^2 * moe_denom^2
+  result[!is.na(radicand) & radicand == 0] <- 0
+
+  result
 }
 
 #' @rdname join_acs_percent

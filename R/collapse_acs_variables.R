@@ -2,8 +2,9 @@
 #'
 #' [collapse_acs_variables()] uses [forcats::fct_collapse()] to aggregated
 #' variables while creating a new label column. Other variables are retained in
-#' list columns of unique values. The aggregated values for `perc_moe` may not
-#' be accurate after transformation with this function. To group by additional
+#' list columns of unique values. If the data has percent columns
+#' (`perc_estimate` and `perc_moe`) and denominator columns, the percents are
+#' calculated again from the collapsed estimates. To group by additional
 #' variables, passed a grouped data frame to data and set `.add = TRUE`.
 #'
 #' @section Margins of error:
@@ -13,9 +14,14 @@
 #' in Chapter 8 of the ACS General Handbook, U.S. Census Bureau 2020), with only
 #' the largest margin of error counted once among zero estimates (see
 #' [tidycensus::moe_sum()]). This assumes the component estimates are
-#' independent. Margins of error for percent columns are summed the same way
-#' rather than calculated with the handbook's formula for proportions (formula
-#' 6), so they are approximate.
+#' independent.
+#'
+#' Percent margins of error use the handbook's formula for proportions (formula
+#' 6), with the collapsed estimate as the numerator and the denominator from the
+#' denominator columns. If the value under the square root is negative the ratio
+#' formula (formula 7) is used instead. The percent is `NA` if the variables in
+#' a group do not all have the same denominator, or if the denominator is
+#' missing or zero.
 #'
 #' @references
 #' U.S. Census Bureau (2020). *Understanding and Using American Community
@@ -33,9 +39,9 @@
 #'   "estimate" and "moe").
 #' @param na.rm Passed to [sum()], Default: `TRUE`
 #' @param na_zero If `TRUE`, and the collapsed sum of a MOE is 0, replaced MOE
-#'   value with `NA`. This is beneficial for percent estimates with the margin
-#'   of error falls below 1% and is rounded to 0 with the default number of
-#'   digits.
+#'   value with `NA`. This also applies to the percent margin of error, which
+#'   is beneficial for percent estimates when the margin of error falls below
+#'   1% and is rounded to 0 with the default number of digits.
 #' @param digits Passed to [round()], Default: 2
 #' @param extensive Must be `TRUE`. Collapsing intensive variables such as
 #'   medians or averages is not supported and `FALSE` is an error.
@@ -161,6 +167,66 @@ moe_sum_safe <- function(
   )
 }
 
+#' Calculate percent columns from collapsed estimates
+#'
+#' Percents and their margins of error can't be summed, so they are calculated
+#' from the collapsed estimate and the denominator. The percent margin of error
+#' uses the handbook's formula for proportions (formula 6 in Chapter 8 of the
+#' ACS General Handbook). A denominator is only used if every variable in the
+#' group has the same one. Otherwise the percent is `NA`.
+#'
+#' @param data Collapsed data with list columns of the unique denominator
+#'   estimate and margin of error.
+#' @noRd
+collapse_acs_percent <- function(
+  data,
+  value_col = "estimate",
+  moe_col = "moe",
+  perc_cols = acs_perc_cols(value_col, moe_col),
+  denominator_cols = paste0("denominator_", c(value_col, moe_col)),
+  na_zero = TRUE,
+  digits = 2
+) {
+  single_value <- function(x) {
+    x <- unique(unlist(x))
+    x <- x[!is.na(x)]
+    if (length(x) == 1) x else NA_real_
+  }
+
+  denominator <- vapply(data[[denominator_cols[[1]]]], single_value, numeric(1))
+  denominator_moe <- vapply(
+    data[[denominator_cols[[2]]]],
+    single_value,
+    numeric(1)
+  )
+
+  # A zero denominator has no percent
+  denominator[denominator == 0] <- NA_real_
+
+  perc_estimate <- round(data[[value_col]] / denominator, digits = digits)
+
+  perc_moe <- round(
+    moe_prop_handbook(
+      data[[value_col]],
+      denominator,
+      data[[moe_col]],
+      denominator_moe
+    ),
+    digits = digits
+  )
+
+  if (na_zero) {
+    perc_moe[!is.na(perc_moe) & perc_moe == 0] <- NA_real_
+  }
+
+  dplyr::mutate(
+    data,
+    "{perc_cols[[1]]}" := perc_estimate,
+    "{perc_cols[[2]]}" := perc_moe,
+    .after = dplyr::all_of(moe_col)
+  )
+}
+
 #' Summarise ACS data assuming extensive variables
 #'
 #' @importFrom dplyr summarise across
@@ -184,36 +250,8 @@ summarise_acs_extensive <- function(
     moe_col = moe_col
   )
 
-  # FIXME: Parameterize this code with across to allow for cases when the
-  # perc_cols are not available and avoid this awkward if
-  if (!all(has_name(data, perc_cols))) {
-    data <- dplyr::summarise(
-      data,
-      "{variable_col}" := list(unique(.data[[variable_col]])),
-      "{value_col}" := round(
-        sum(.data[[value_col]], na.rm = na.rm),
-        digits = digits
-      ),
-      "{moe_col}" := moe_sum_safe(
-        .data[[moe_col]],
-        .data[[value_col]],
-        na.rm = na.rm,
-        na_zero = na_zero,
-        digits = digits
-      ),
-      dplyr::across(
-        -any_of(
-          c(name_col, label_col, variable_col, value_col, moe_col)
-        ),
-        function(x) {
-          list(unique(x))
-        }
-      ),
-      .groups = "drop"
-    )
-
-    return(data)
-  }
+  denominator_cols <- paste0("denominator_", c(value_col, moe_col))
+  has_perc <- all(has_name(data, c(perc_cols, denominator_cols)))
 
   data <- dplyr::summarise(
     data,
@@ -229,17 +267,6 @@ summarise_acs_extensive <- function(
       na_zero = na_zero,
       digits = digits
     ),
-    "{perc_cols[[1]]}" := round(
-      sum(.data[[perc_cols[[1]]]], na.rm = na.rm),
-      digits = digits
-    ),
-    "{perc_cols[[2]]}" := moe_sum_safe(
-      .data[[perc_cols[[2]]]],
-      .data[[perc_cols[[1]]]],
-      na.rm = na.rm,
-      na_zero = na_zero,
-      digits = digits
-    ),
     dplyr::across(
       -any_of(
         c(name_col, label_col, variable_col, value_col, moe_col, perc_cols)
@@ -250,6 +277,18 @@ summarise_acs_extensive <- function(
     ),
     .groups = "drop"
   )
+
+  if (has_perc) {
+    data <- collapse_acs_percent(
+      data,
+      value_col = value_col,
+      moe_col = moe_col,
+      perc_cols = perc_cols,
+      denominator_cols = denominator_cols,
+      na_zero = na_zero,
+      digits = digits
+    )
+  }
 
   if (reliability) {
     data <- data |>

@@ -50,9 +50,9 @@ reliability value to estimate values based on the specified \code{moe_level}.}
 \item{na.rm}{Passed to \code{\link[=sum]{sum()}}, Default: \code{TRUE}}
 
 \item{na_zero}{If \code{TRUE}, and the collapsed sum of a MOE is 0, replaced MOE
-value with \code{NA}. This is beneficial for percent estimates with the margin
-of error falls below 1\% and is rounded to 0 with the default number of
-digits.}
+value with \code{NA}. This also applies to the percent margin of error, which
+is beneficial for percent estimates when the margin of error falls below
+1\% and is rounded to 0 with the default number of digits.}
 
 \item{digits}{Passed to \code{\link[=round]{round()}}, Default: 2}
 
@@ -66,8 +66,9 @@ medians or averages is not supported and \code{FALSE} is an error.}
 \description{
 \code{\link[=collapse_acs_variables]{collapse_acs_variables()}} uses \code{\link[forcats:fct_collapse]{forcats::fct_collapse()}} to aggregated
 variables while creating a new label column. Other variables are retained in
-list columns of unique values. The aggregated values for \code{perc_moe} may not
-be accurate after transformation with this function. To group by additional
+list columns of unique values. If the data has percent columns
+(\code{perc_estimate} and \code{perc_moe}) and denominator columns, the percents are
+calculated again from the collapsed estimates. To group by additional
 variables, passed a grouped data frame to data and set \code{.add = TRUE}.
 }
 \examples{
@@ -100,9 +101,14 @@ the sum of the squared margins of error of the component estimates (formula 1
 in Chapter 8 of the ACS General Handbook, U.S. Census Bureau 2020), with only
 the largest margin of error counted once among zero estimates (see
 \code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}). This assumes the component estimates are
-independent. Margins of error for percent columns are summed the same way
-rather than calculated with the handbook's formula for proportions (formula
-6), so they are approximate.
+independent.
+
+Percent margins of error use the handbook's formula for proportions (formula
+6), with the collapsed estimate as the numerator and the denominator from the
+denominator columns. If the value under the square root is negative the ratio
+formula (formula 7) is used instead. The percent is \code{NA} if the variables in
+a group do not all have the same denominator, or if the denominator is
+missing or zero.
 }
 
 \references{

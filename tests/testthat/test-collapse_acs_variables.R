@@ -66,3 +66,96 @@ test_that("collapse_acs_variables() only supports extensive variables", {
     "extensive"
   )
 })
+
+# Percent columns after collapsing ------------------------------------------
+
+make_perc_data <- function() {
+  data.frame(
+    NAME = "a",
+    variable = c("T_001", "T_002", "T_003"),
+    estimate = c(100, 20, 30),
+    moe = c(10, 5, 6),
+    perc_estimate = c(1, 0.2, 0.3),
+    perc_moe = c(0, 0.05, 0.06),
+    denominator_estimate = 100,
+    denominator_moe = 10
+  )
+}
+
+test_that("collapsed percents use the proportion formula, not summed percent MOEs", {
+  out <- collapse_acs_variables(
+    make_perc_data(),
+    "Parts" = c("T_002", "T_003"),
+    "Total" = "T_001"
+  )
+
+  parts <- out[out$label == "Parts", ]
+  moe_parts <- sqrt(5^2 + 6^2)
+
+  expect_equal(parts$estimate, 50)
+  expect_equal(parts$perc_estimate, 0.5)
+  # Handbook formula (6): sqrt(MOE(X)^2 - p^2 * MOE(Y)^2) / Y
+  expect_equal(
+    parts$perc_moe,
+    round(sqrt(moe_parts^2 - 0.5^2 * 10^2) / 100, 2)
+  )
+})
+
+test_that("a collapsed group that is its own denominator has percent 1", {
+  out <- collapse_acs_variables(
+    make_perc_data(),
+    "Parts" = c("T_002", "T_003"),
+    "Total" = "T_001"
+  )
+
+  total <- out[out$label == "Total", ]
+
+  expect_equal(total$perc_estimate, 1)
+  # The MOE of a proportion of 1 is 0, which na_zero replaces with NA
+  expect_true(is.na(total$perc_moe))
+
+  out <- collapse_acs_variables(
+    make_perc_data(),
+    "Total" = "T_001",
+    "Parts" = c("T_002", "T_003"),
+    na_zero = FALSE
+  )
+  expect_equal(out$perc_moe[out$label == "Total"], 0)
+})
+
+test_that("percents are NA, not 0, without a single denominator", {
+  data <- make_perc_data()
+  data$denominator_estimate <- NA_real_
+  data$denominator_moe <- NA_real_
+
+  out <- collapse_acs_variables(data, "Parts" = c("T_002", "T_003"))
+
+  expect_true(is.na(out$perc_estimate[out$label == "Parts"]))
+  expect_true(is.na(out$perc_moe[out$label == "Parts"]))
+
+  data <- make_perc_data()
+  data$denominator_estimate <- c(100, 100, 200)
+
+  out <- collapse_acs_variables(data, "Parts" = c("T_002", "T_003"))
+
+  expect_true(is.na(out$perc_estimate[out$label == "Parts"]))
+})
+
+test_that("a missing MOE gives a missing percent MOE", {
+  data <- make_perc_data()
+  data$moe <- NA_real_
+
+  out <- collapse_acs_variables(data, "Parts" = c("T_002", "T_003"))
+
+  expect_equal(out$perc_estimate[out$label == "Parts"], 0.5)
+  expect_true(is.na(out$perc_moe[out$label == "Parts"]))
+})
+
+test_that("data without denominator columns keeps only counts", {
+  data <- make_perc_data()[c("NAME", "variable", "estimate", "moe")]
+
+  out <- collapse_acs_variables(data, "Parts" = c("T_002", "T_003"))
+
+  expect_false(any(c("perc_estimate", "perc_moe") %in% names(out)))
+  expect_equal(out$estimate[out$label == "Parts"], 50)
+})

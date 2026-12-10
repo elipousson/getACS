@@ -6,7 +6,7 @@
       # A tibble: 10 x 22
          NAME      variable   estimate   moe perc_estimate perc_moe geography table_id
          <chr>     <chr>         <dbl> <dbl>         <dbl>    <dbl> <chr>     <chr>   
-       1 Area name B02001_001     6852   355          1        0.07 area      B02001  
+       1 Area name B02001_001     6852   355          1        0    area      B02001  
        2 Area name B02001_002     5532   326          0.81     0.02 area      B02001  
        3 Area name B02001_003      888   115          0.13     0.02 area      B02001  
        4 Area name B02001_004        0    11          0        0    area      B02001  
