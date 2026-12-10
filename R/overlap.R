@@ -91,7 +91,8 @@ measure_area_overlap <- function(area, name_col = "NAME") {
 #' areas silently understate every area involved.
 #'
 #' @inheritParams measure_area_overlap
-#' @param overlap One of "error", "warn", or "ignore".
+#' @param overlap One of "error", "warn", "ignore", or "all". "all" measures
+#'   overlap without an error or a warning.
 #' @param overlap_tolerance Share of the total area (0 to 1) that may be covered
 #'   by more than one area before `overlap` applies. Smaller overlaps are
 #'   treated as boundary slivers.
@@ -100,7 +101,7 @@ measure_area_overlap <- function(area, name_col = "NAME") {
 check_area_overlap <- function(
   area,
   name_col = "NAME",
-  overlap = c("error", "warn", "ignore"),
+  overlap = c("error", "warn", "ignore", "all"),
   overlap_tolerance = 0.001,
   call = caller_env()
 ) {
@@ -113,7 +114,7 @@ check_area_overlap <- function(
 
   result <- measure_area_overlap(area, name_col = name_col)
 
-  if (result[["overlap_share"]] <= overlap_tolerance) {
+  if (overlap == "all" || result[["overlap_share"]] <= overlap_tolerance) {
     return(invisible(result))
   }
 

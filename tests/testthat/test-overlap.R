@@ -90,3 +90,120 @@ test_that("make_area_xwalk() runs without overlap errors for separate areas", {
 
   expect_setequal(xwalk$NAME, c("a", "b"))
 })
+
+# make_area_xwalk() block assignment --------------------------------------
+
+# make_blocks(): four 1 x 1 blocks side by side from x = 0 to 4 in one tract,
+# each with 1 unit of housing (set below) so shares are easy to read.
+xwalk_blocks <- function() {
+  blocks <- make_blocks()
+  blocks$HOUSING20 <- c(1, 1, 1, 1)
+  blocks
+}
+
+run_xwalk <- function(areas, blocks = xwalk_blocks(), ...) {
+  suppressMessages(
+    make_area_xwalk(areas, block_xwalk = blocks, name_col = "NAME", ...)
+  )
+}
+
+rect <- function(x0, x1, y0 = 0, y1 = 1) {
+  sf::st_polygon(list(rbind(c(x0, y0), c(x1, y0), c(x1, y1), c(x0, y1), c(x0, y0))))
+}
+
+make_rects <- function(x, nm) {
+  sf::st_sf(
+    NAME = nm,
+    geometry = sf::st_sfc(
+      lapply(x, \(v) rect(v[[1]], v[[2]])),
+      crs = 2804
+    )
+  )
+}
+
+test_that("make_area_xwalk() uses a surface point for each block by default", {
+  expect_equal(eval(formals(make_area_xwalk)$placement)[[1]], "surface")
+
+  # Area a covers 0 to 2.6: blocks 1 and 2 fully, and block 3 (2 to 3) by 60%
+  # of its width but its surface point (2.5) is inside, so it goes to a.
+  areas <- make_rects(list(c(0, 2.6), c(2.6, 4)), c("a", "b"))
+
+  xwalk <- run_xwalk(areas, coverage = FALSE)
+
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 3)
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 1)
+})
+
+test_that("placement = 'largest' is deprecated and works like 'surface'", {
+  areas <- make_rects(list(c(0, 2), c(2, 4)), c("a", "b"))
+
+  lifecycle::expect_deprecated(
+    old <- run_xwalk(areas, coverage = FALSE, placement = "largest")
+  )
+  expect_equal(old, run_xwalk(areas, coverage = FALSE))
+})
+
+test_that("coverage = TRUE counts blocks outside every area in each tract share", {
+  areas <- make_rects(list(c(0, 2)), "a")
+
+  covered <- run_xwalk(areas, coverage = TRUE)
+  uncovered <- run_xwalk(areas, coverage = FALSE)
+
+  expect_equal(covered$perc_HOUSING20, 0.5)
+  expect_equal(uncovered$perc_HOUSING20, 1)
+})
+
+test_that("coverage can be a geometry limiting which outside blocks count", {
+  areas <- make_rects(list(c(0, 2)), "a")
+  coverage <- sf::st_sfc(rect(0, 3), crs = 2804)
+
+  xwalk <- run_xwalk(areas, coverage = coverage)
+
+  expect_equal(xwalk$perc_HOUSING20, round(2 / 3, 5))
+})
+
+test_that("overlap = 'ignore' assigns a shared block to the first area only", {
+  # Block 2 (1 to 2, surface point 1.5) is inside both areas
+  areas <- make_rects(list(c(0, 2), c(1.2, 3)), c("a", "b"))
+
+  xwalk <- run_xwalk(areas, overlap = "ignore")
+
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 2)
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 1)
+})
+
+test_that("overlap = 'all' assigns a shared block to every area containing it", {
+  areas <- make_rects(list(c(0, 2), c(1.2, 3)), c("a", "b"))
+
+  xwalk <- run_xwalk(areas, overlap = "all")
+
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 2)
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 2)
+  # Shares add to more than the share of blocks inside any area (3 of 4)
+  expect_gt(sum(xwalk$perc_HOUSING20), 3 / 4)
+})
+
+test_that("overlap = 'all' flags results that can't be summed across areas", {
+  areas <- make_rects(list(c(0, 2), c(1.2, 3)), c("a", "b"))
+
+  expect_message(
+    xwalk <- make_area_xwalk(
+      areas,
+      block_xwalk = xwalk_blocks(),
+      name_col = "NAME",
+      overlap = "all"
+    ),
+    "overlap"
+  )
+  expect_true(attr(xwalk, "area_overlap")$overlap_share > 0.001)
+
+  separate <- make_rects(list(c(0, 2), c(2, 4)), c("a", "b"))
+  expect_null(attr(run_xwalk(separate, overlap = "all"), "area_overlap"))
+})
+
+test_that("same-name features are one area even when overlap = 'all'", {
+  one <- make_rects(list(c(0, 2)), "a")
+  twice <- make_rects(list(c(0, 2), c(0, 2)), c("a", "a"))
+
+  expect_equal(run_xwalk(twice, overlap = "all"), run_xwalk(one))
+})

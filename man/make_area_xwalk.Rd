@@ -18,7 +18,7 @@ make_area_xwalk(
   tract_col = "TRACTCE20",
   by = c(TRACTCE20 = "TRACTCE"),
   suffix = c("_block", "_tract"),
-  placement = c("largest", "surface", "centroid"),
+  placement = c("surface", "centroid"),
   digits = 5,
   extensive = TRUE,
   coverage = TRUE,
@@ -27,7 +27,7 @@ make_area_xwalk(
   keep_geometry = FALSE,
   crs = NULL,
   make_valid = TRUE,
-  overlap = c("error", "warn", "ignore"),
+  overlap = c("error", "warn", "ignore", "all"),
   overlap_tolerance = 0.001,
   ...
 )
@@ -86,16 +86,17 @@ name for tract" = "tract column name"). Passed to \code{\link[dplyr:mutate-joins
 \item{suffix}{Suffixes added to the output to disambiguate column names from
 the block and tract data. Unused for 2020 data.}
 
-\item{placement}{String with option for joining \code{area} and \code{block_xwalk}:
-"largest", "surface", or "centroid". "largest" joins the two using
-\code{\link[sf:st_join]{sf::st_join()}} with largest set to \code{TRUE}. "surface" first transforms
-block_xwalk using \code{\link[sf:geos_unary]{sf::st_point_on_surface()}} and "centroid" uses
-\code{\link[sf:geos_unary]{sf::st_centroid()}}.}
+\item{placement}{String with the point used to place each block in \code{area}:
+"surface" (default) uses \code{\link[sf:geos_unary]{sf::st_point_on_surface()}}, a point guaranteed
+to be inside the block, and "centroid" uses \code{\link[sf:geos_unary]{sf::st_centroid()}}. A block
+belongs to the area containing its point. "largest", which assigned each
+block to the area with the largest overlap, is deprecated: it is much
+slower and does not improve the weights.}
 
 \item{digits}{Digits to use for the share of each tract's weight (default 5).
 Rounding to fewer digits can set small shares to 0 or distort them by a
 large proportion, and shares then no longer sum to 1 within a tract.
-In \code{use_area_xwalk()}, \code{digits} rounds the estimates and margins of error
+In \code{\link[=use_area_xwalk]{use_area_xwalk()}}, \code{digits} rounds the estimates and margins of error
 after any percentages are calculated, so percentages are based on the
 unrounded weighted sums.}
 
@@ -105,16 +106,14 @@ weighted sums and re-calculate margin of error with
 weighted means (appropriate for ACS median variables) and drop the margin
 of error. \code{perc} is also always set to \code{FALSE} if extensive is \code{FALSE}.}
 
-\item{coverage}{If \code{TRUE} (default), it is assumed that area does not cover
-the full extent of the block_xwalk and an additional feature is added with
-the difference between the unioned area geometry and unioned block_xwalk
-geometry. This additional coverage ensures that blocks are accurately
-assigned to this alternate geography but it is excluded from the returned
-data frame. If \code{coverage} is \code{TRUE} and all features in area overlap with
-block_xwalk, the function issues a warning and then resets coverage to
-\code{FALSE}. The reverse option is applied if any features from area do not
-overlap. \code{coverage} can also be a \code{sf} or \code{sfc} object which may be useful
-in some limited cases.}
+\item{coverage}{If \code{TRUE} (default), the share of each tract's weight is
+calculated using all blocks in the tract, including blocks outside every
+feature in \code{area}. Use this when \code{area} does not cover the full extent of
+\code{block_xwalk} so the shares reflect the part of the tract inside \code{area}. If
+\code{FALSE}, only blocks inside \code{area} are used so shares add to 1 for every
+tract in \code{area}. \code{coverage} can also be a \code{sf} or \code{sfc} object. Blocks
+inside \code{area} or inside this geometry are used, which may be useful in some
+limited cases.}
 
 \item{erase}{If \code{TRUE}, apply \code{\link[tigris:erase_water]{tigris::erase_water()}} to input area and
 block_xwalk before joining. Defaults to \code{FALSE}. If \code{erase} is a sf object,
@@ -135,12 +134,15 @@ the input area geometry and to any sf or sfc object passed to the \code{erase}
 parameter. If this has any unexpected results, set \code{make_valid = FALSE} and
 prepare any invalid geometry before passing to this function.}
 
-\item{overlap}{One of "error" (default), "warn", or "ignore". Each block is
-assigned to a single area, so if features in \code{area} overlap, the estimates
-for every area involved are too low. Features with the same \code{name_col}
-value are dissolved before checking so duplicates are not counted as
-overlaps. If more than \code{overlap_tolerance} of the total area is covered by
-more than one feature, \code{overlap} sets whether to error, warn, or continue.}
+\item{overlap}{One of "error" (default), "warn", "ignore", or "all". If more
+than \code{overlap_tolerance} of the total area is covered by more than one
+feature in \code{area}, "error" and "warn" report the overlap and "ignore"
+assigns each block to the first area containing it. In all three cases the
+estimates for the overlapping areas are too low. "all" assigns each block
+to every area containing it, so the estimates for each area are valid but
+must not be summed across areas. The result has an "area_overlap"
+attribute with the overlap measurements. Features with the same \code{name_col}
+value are dissolved first so duplicates are never counted as overlaps.}
 
 \item{overlap_tolerance}{Share of the total area (0 to 1) that may be covered
 by more than one feature before \code{overlap} applies. Defaults to 0.001 so
@@ -193,9 +195,10 @@ parameter (if \code{year = 2020}, use "POP20" for population, "HOUSING20" for
 households, or "ALAND20" for land area). Using this function with other
 years, requires users to add population data to the block_xwalk as the
 \code{\link[tigris:blocks]{tigris::blocks()}} function only includes population and household count data
-for the 2020 year. Each block is assigned to a single area so results are
-invalid for areas that overlap. By default, the function errors if more than
-slivers of \code{area} overlap (see \code{overlap} and \code{overlap_tolerance}).
+for the 2020 year. Each block is placed in \code{area} using its surface point so
+it belongs to any area containing that point. By default, the function errors
+if more than slivers of \code{area} overlap (see \code{overlap} and
+\code{overlap_tolerance}).
 }
 \details{
 Using an area crosswalk
@@ -213,6 +216,7 @@ should be based on household counts when aggregating a household-level
 variable and population counts when aggregating a individual-level variable.
 }
 \section{Margins of error}{
+
 
 Aggregated estimates are weighted sums of the tract estimates. Margins of
 error follow the Census Bureau's method for aggregated counts: the square
@@ -255,7 +259,6 @@ U.S. Census Bureau (2019). \emph{Worked Examples for Approximating Standard
 Errors Using American Community Survey Data}.
 \url{https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf}
 }
-
 \seealso{
 \code{\link[tidycensus:interpolate_pw]{tidycensus::interpolate_pw()}}, \code{\link[areal:aw_interpolate]{areal::aw_interpolate()}}
 }

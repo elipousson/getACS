@@ -133,9 +133,10 @@ make_block_xwalk <- function(
 #' households, or "ALAND20" for land area). Using this function with other
 #' years, requires users to add population data to the block_xwalk as the
 #' [tigris::blocks()] function only includes population and household count data
-#' for the 2020 year. Each block is assigned to a single area so results are
-#' invalid for areas that overlap. By default, the function errors if more than
-#' slivers of `area` overlap (see `overlap` and `overlap_tolerance`).
+#' for the 2020 year. Each block is placed in `area` using its surface point so
+#' it belongs to any area containing that point. By default, the function errors
+#' if more than slivers of `area` overlap (see `overlap` and
+#' `overlap_tolerance`).
 #'
 #' @inheritParams make_block_xwalk
 #' @param area A sf object with an arbitrary geography overlapping with the
@@ -157,26 +158,25 @@ make_block_xwalk <- function(
 #'   In [use_area_xwalk()], `digits` rounds the estimates and margins of error
 #'   after any percentages are calculated, so percentages are based on the
 #'   unrounded weighted sums.
-#' @param coverage If `TRUE` (default), it is assumed that area does not cover
-#'   the full extent of the block_xwalk and an additional feature is added with
-#'   the difference between the unioned area geometry and unioned block_xwalk
-#'   geometry. This additional coverage ensures that blocks are accurately
-#'   assigned to this alternate geography but it is excluded from the returned
-#'   data frame. If `coverage` is `TRUE` and all features in area overlap with
-#'   block_xwalk, the function issues a warning and then resets coverage to
-#'   `FALSE`. The reverse option is applied if any features from area do not
-#'   overlap. `coverage` can also be a `sf` or `sfc` object which may be useful
-#'   in some limited cases.
+#' @param coverage If `TRUE` (default), the share of each tract's weight is
+#'   calculated using all blocks in the tract, including blocks outside every
+#'   feature in `area`. Use this when `area` does not cover the full extent of
+#'   `block_xwalk` so the shares reflect the part of the tract inside `area`. If
+#'   `FALSE`, only blocks inside `area` are used so shares add to 1 for every
+#'   tract in `area`. `coverage` can also be a `sf` or `sfc` object. Blocks
+#'   inside `area` or inside this geometry are used, which may be useful in some
+#'   limited cases.
 #' @param erase If `TRUE`, apply [tigris::erase_water()] to input area and
 #'   block_xwalk before joining. Defaults to `FALSE`. If `erase` is a sf object,
 #'   the geometry of the input sf is erased from area and block_xwalk. This
 #'   option is intended to support erasing open space or other non-developed
 #'   land as well as water areas.
-#' @param placement String with option for joining `area` and `block_xwalk`:
-#'   "largest", "surface", or "centroid". "largest" joins the two using
-#'   [sf::st_join()] with largest set to `TRUE`. "surface" first transforms
-#'   block_xwalk using [sf::st_point_on_surface()] and "centroid" uses
-#'   [sf::st_centroid()].
+#' @param placement String with the point used to place each block in `area`:
+#'   "surface" (default) uses [sf::st_point_on_surface()], a point guaranteed
+#'   to be inside the block, and "centroid" uses [sf::st_centroid()]. A block
+#'   belongs to the area containing its point. "largest", which assigned each
+#'   block to the area with the largest overlap, is deprecated: it is much
+#'   slower and does not improve the weights.
 #' @inheritParams tigris::erase_water
 #' @param keep_geometry If `TRUE`, area_xwalk is a sf object with the same
 #'   geometry as the input area. Defaults to `FALSE`.
@@ -186,12 +186,15 @@ make_block_xwalk <- function(
 #'   the input area geometry and to any sf or sfc object passed to the `erase`
 #'   parameter. If this has any unexpected results, set `make_valid = FALSE` and
 #'   prepare any invalid geometry before passing to this function.
-#' @param overlap One of "error" (default), "warn", or "ignore". Each block is
-#'   assigned to a single area, so if features in `area` overlap, the estimates
-#'   for every area involved are too low. Features with the same `name_col`
-#'   value are dissolved before checking so duplicates are not counted as
-#'   overlaps. If more than `overlap_tolerance` of the total area is covered by
-#'   more than one feature, `overlap` sets whether to error, warn, or continue.
+#' @param overlap One of "error" (default), "warn", "ignore", or "all". If more
+#'   than `overlap_tolerance` of the total area is covered by more than one
+#'   feature in `area`, "error" and "warn" report the overlap and "ignore"
+#'   assigns each block to the first area containing it. In all three cases the
+#'   estimates for the overlapping areas are too low. "all" assigns each block
+#'   to every area containing it, so the estimates for each area are valid but
+#'   must not be summed across areas. The result has an "area_overlap"
+#'   attribute with the overlap measurements. Features with the same `name_col`
+#'   value are dissolved first so duplicates are never counted as overlaps.
 #' @param overlap_tolerance Share of the total area (0 to 1) that may be covered
 #'   by more than one feature before `overlap` applies. Defaults to 0.001 so
 #'   boundary slivers are ignored.
@@ -219,7 +222,7 @@ make_area_xwalk <- function(
   tract_col = "TRACTCE20",
   by = c("TRACTCE20" = "TRACTCE"),
   suffix = c("_block", "_tract"),
-  placement = c("largest", "surface", "centroid"),
+  placement = c("surface", "centroid"),
   digits = 5,
   extensive = TRUE,
   coverage = TRUE,
@@ -228,7 +231,7 @@ make_area_xwalk <- function(
   keep_geometry = FALSE,
   crs = NULL,
   make_valid = TRUE,
-  overlap = c("error", "warn", "ignore"),
+  overlap = c("error", "warn", "ignore", "all"),
   overlap_tolerance = 0.001,
   ...
 ) {
@@ -237,6 +240,19 @@ make_area_xwalk <- function(
   check_character(weight_col)
   check_character(by)
   check_sf(area)
+
+  if (identical(placement, "largest")) {
+    lifecycle::deprecate_warn(
+      when = "0.1.1.9004",
+      what = I("`placement = \"largest\"`"),
+      details = "Blocks are now always placed using a surface point or centroid.
+        Using `placement = \"surface\"`."
+    )
+    placement <- "surface"
+  }
+
+  placement <- arg_match(placement)
+  overlap <- arg_match(overlap)
 
   if (!has_name(area, name_col)) {
     cli_abort(
@@ -266,12 +282,18 @@ make_area_xwalk <- function(
 
   block_xwalk <- sf::st_transform(block_xwalk, crs = sf::st_crs(area))
 
-  check_area_overlap(
+  overlap_result <- check_area_overlap(
     area,
     name_col = name_col,
     overlap = overlap,
     overlap_tolerance = overlap_tolerance
   )
+
+  # Features with the same name are one area (e.g. a layer that repeats a
+  # feature), so blocks are never assigned to the same area twice
+  if (anyDuplicated(area[[name_col]]) > 0) {
+    area <- dissolve_area_by_name(area, name_col = name_col)
+  }
 
   # Check if the geometry of area and block_xwalk intersects
   if (is_empty(unlist(sf::st_intersects(area, block_xwalk)))) {
@@ -282,29 +304,6 @@ make_area_xwalk <- function(
 
   if (keep_geometry) {
     area_geometry <- dplyr::select(area, all_of(name_col))
-  }
-
-  cli::cli_progress_step("Checking {.arg block_xwalk} and {.arg area} geometry")
-
-  area_coverage <- NULL
-
-  # Use coverage as area_coverage if it is a sf or sfc object
-  if (!is.logical(coverage) && inherits_any(coverage, c("sf", "sfc"))) {
-    area_coverage <- coverage
-    coverage <- TRUE
-  }
-
-  if (is_true(coverage) && all(st_is_predicate(block_xwalk, area))) {
-    cli::cli_bullets(
-      c(
-        "!" = "All features in {.arg block_xwalk} already
-        intersect with {.arg area}",
-        "*" = "Setting {.arg coverage} to {.code FALSE} to
-        avoid inaccurate results."
-      )
-    )
-
-    coverage <- FALSE
   }
 
   # Optionally erase water area or provided sf/sfc geometry from area and block_xwalk
@@ -334,27 +333,16 @@ make_area_xwalk <- function(
     )
   }
 
-  # Bind coverage geometry to area
-  if (rlang::is_true(coverage)) {
-    cli::cli_progress_step("Adding coverage for {.arg block_xwalk}")
+  cli::cli_progress_step("Assigning blocks in {.arg block_xwalk} to {.arg area}")
 
-    coverage_name <- tempfile(tmpdir = "")
-
-    area <- rbind_area_coverage(
-      area = area,
-      coverage_name = coverage_name,
-      name_col = name_col,
-      block_xwalk = block_xwalk,
-      area_coverage = area_coverage,
-      make_valid = make_valid
-    )
-  }
-
-  cli::cli_progress_step("Joining {.arg block_xwalk} to {.arg area}")
-
-  area_xwalk <- use_block_xwalk(block_xwalk, area, placement)
-
-  area_xwalk <- sf::st_drop_geometry(area_xwalk)
+  block_assignment <- assign_blocks_to_areas(
+    block_xwalk,
+    area,
+    name_col = name_col,
+    placement = placement,
+    all_areas = overlap == "all",
+    coverage = coverage
+  )
 
   # Loop over weight_col values
   area_xwalk_list <- purrr::map(
@@ -365,7 +353,8 @@ make_area_xwalk <- function(
       )
 
       summarise_area_weight(
-        area_xwalk = area_xwalk,
+        area_blocks = block_assignment$area_blocks,
+        denominator_blocks = block_assignment$denominator_blocks,
         name_col = name_col,
         weight_col = wcol,
         geoid_col = geoid_col,
@@ -402,15 +391,23 @@ make_area_xwalk <- function(
     function(x) dplyr::coalesce(x, 0)
   )
 
-  # Remove coverage geometry from area_xwalk
-  if (is_true(coverage)) {
-    area_xwalk <- dplyr::filter(area_xwalk, .data[[name_col]] != coverage_name)
-  }
-
   # Join area_geometry geometry to area
   if (keep_geometry) {
     area_xwalk <- dplyr::left_join(area_xwalk, area_geometry, by = name_col)
     area_xwalk <- sf::st_as_sf(area_xwalk)
+  }
+
+  if (overlap == "all" && overlap_result$overlap_share > overlap_tolerance) {
+    cli::cli_inform(
+      c(
+        "!" = "Areas overlap so blocks in more than one area are counted in
+          each.",
+        "i" = "Estimates for each area are valid on their own but must not be
+          summed across areas."
+      )
+    )
+
+    attr(area_xwalk, "area_overlap") <- overlap_result
   }
 
   area_xwalk
@@ -469,146 +466,6 @@ erase_input_sf <- function(
       year = year
     )
   )
-}
-
-#' @noRd
-use_block_xwalk <- function(
-  block_xwalk,
-  area,
-  placement = c("largest", "surface", "centroid"),
-  error_call = caller_env()
-) {
-  placement <- arg_match(placement, error_call = error_call)
-
-  if (placement == "surface") {
-    block_xwalk <- suppressWarnings(sf::st_point_on_surface(block_xwalk))
-  } else if (placement == "centroid") {
-    block_xwalk <- suppressWarnings(sf::st_centroid(block_xwalk))
-  }
-
-  suppressWarnings(sf::st_join(
-    block_xwalk,
-    area,
-    left = FALSE,
-    largest = TRUE,
-    suffix = c("_block", "")
-  ))
-}
-
-#' @noRd
-summarise_area_weight <- function(
-  area_xwalk,
-  name_col = "NAME",
-  weight_col = "HOUSING20",
-  geoid_col = "GEOID",
-  tract_col = "TRACTCE20",
-  digits = 2
-) {
-  # Add check
-  # check_name(area_xwalk, nm = c(weight_col, geoid_col, tract_col, name_col))
-
-  area_xwalk <- dplyr::filter(
-    area_xwalk,
-    .data[[weight_col]] > 0
-  )
-
-  area_xwalk <- dplyr::group_by(
-    area_xwalk,
-    .data[[geoid_col]],
-    .data[[tract_col]],
-    .data[[name_col]]
-  )
-
-  area_xwalk <- dplyr::summarise(
-    area_xwalk,
-    dplyr::across(
-      all_of(weight_col),
-      function(x) {
-        sum(x, na.rm = TRUE)
-      }
-    ),
-    .groups = "drop_last"
-  )
-
-  area_xwalk <- dplyr::mutate(
-    area_xwalk,
-    "perc_{weight_col}" := round(
-      .data[[weight_col]] / sum(.data[[weight_col]], na.rm = TRUE),
-      digits = digits
-    )
-  )
-
-  dplyr::ungroup(area_xwalk)
-}
-
-#' @noRd
-rbind_area_coverage <- function(
-  area,
-  coverage_name,
-  name_col = "NAME",
-  block_xwalk,
-  area_coverage = NULL,
-  make_valid = FALSE,
-  is_coverage = TRUE,
-  error_call = caller_env()
-) {
-  if (is.null(area_coverage)) {
-    area_coverage <- try_fetch(
-      st_make_valid_coverage(
-        block_xwalk,
-        area,
-        is_coverage = is_coverage
-      ),
-      error = function(cnd) {
-        cli_abort(
-          c(
-            "Valid spatial coverage for the area of {.arg block_xwalk}
-          outside the {.arg area_xwalk} can't be created.",
-            "*" = "Set {.code coverage = FALSE} and try again."
-          ),
-          parent = cnd,
-          call = error_call
-        )
-      }
-    )
-  } else {
-    stopifnot(
-      inherits_any(area_coverage, c("sf", "sfc"))
-    )
-
-    if (inherits(area_coverage, "sf")) {
-      area_coverage <- sf::st_geometry(area_coverage)
-    }
-
-    area_coverage <- erase_input_geometry(
-      area_coverage,
-      area,
-      make_valid = make_valid
-    )
-  }
-
-  if (is_empty(area_coverage)) {
-    cli_abort(
-      c(
-        "{.arg area} is not covered by {.arg block_xwalk}",
-        "i" = "Supply a {.arg block_xwalk} covering the full geometry of
-          {.arg area} or set {.arg coverage} to {.code FALSE}"
-      ),
-      call = error_call
-    )
-  }
-
-  area_coverage <- set_names(
-    data.frame(
-      coverage_name,
-      area_coverage
-    ),
-    c(name_col, attr(area, "sf_column"))
-  )
-
-  area <- vctrs::vec_rbind(area, area_coverage, .error_call = error_call)
-
-  sf::st_make_valid(sf::st_as_sf(area))
 }
 
 #' @details Using an area crosswalk
@@ -1051,61 +908,6 @@ summarise_weighted_mean <- function(
   )
 }
 
-
-#' @noRd
-st_is_predicate <- function(
-  x,
-  y,
-  .f_x = sf::st_point_on_surface,
-  .f_y = sf::st_union,
-  .predicate = sf::st_intersects
-) {
-  if (is_function(.f_x)) {
-    x <- suppressWarnings(.f_x(x))
-  }
-
-  if (is_function(.f_y)) {
-    y <- suppressWarnings(.f_y(y))
-  }
-
-  as.logical(.predicate(x, y, sparse = FALSE))
-}
-
-#' @noRd
-#' @importFrom sf st_make_valid st_difference
-st_make_valid_coverage <- function(x, y, is_coverage = TRUE) {
-  sf::st_make_valid(
-    sf::st_difference(
-      st_make_valid_union(x, is_coverage),
-      st_make_valid_union(y, is_coverage)
-    )
-  )
-}
-
-#' @noRd
-#' @importFrom sf st_make_valid st_union
-st_make_valid_union <- function(x, is_coverage = TRUE) {
-  x_union <- try_fetch(
-    sf::st_union(x, is_coverage = is_coverage),
-    error = \(cnd) {
-      cli::cli_warn(
-        c(
-          "Can't union geometry as coverage due to error.",
-          "Using {.code is_coverage = FALSE}"
-        )
-      )
-
-      NULL
-    }
-  )
-
-  # Handle cases that error TopologyException: CoverageUnion cannot process overlapping inputs
-  if (is.null(x_union)) {
-    x_union <- sf::st_union(x, is_coverage = FALSE)
-  }
-
-  sf::st_make_valid(x_union)
-}
 
 #' Check if object is a sf object
 #' @noRd
