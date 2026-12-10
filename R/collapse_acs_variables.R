@@ -134,17 +134,22 @@ moe_sum_safe <- function(
   na_zero = TRUE,
   digits = 2
 ) {
-  dplyr::if_else(
-    all(is.na(moe)) | (na_zero & sum(moe) == 0),
-    NA_real_,
-    round(
-      tidycensus::moe_sum(
-        moe,
-        estimate = estimate,
-        na.rm = na.rm
-      ),
-      digits = digits
-    )
+  # `sum()` needs `na.rm` too: otherwise one missing MOE makes the test `NA`
+  # and the whole group's MOE is lost even when `na.rm = TRUE`.
+  all_missing <- all(is.na(moe))
+  all_zero <- na_zero && isTRUE(sum(moe, na.rm = na.rm) == 0)
+
+  if (all_missing || all_zero) {
+    return(NA_real_)
+  }
+
+  round(
+    tidycensus::moe_sum(
+      moe,
+      estimate = estimate,
+      na.rm = na.rm
+    ),
+    digits = digits
   )
 }
 
