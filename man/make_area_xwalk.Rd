@@ -248,10 +248,17 @@ gives larger margins of error when areas include small shares of many
 tracts. The weights themselves are treated as fixed, so uncertainty in how
 much of a tract's population lies within the area is not included.
 
+Scaling the margin of error of each tract by its weight follows the
+approach for split tracts in the Civic Data Atlas methods and in the
+catchmentACS package (see references).
+
 With \code{extensive = FALSE} (weighted means, e.g. of tract medians) the margin
 of error is dropped. A weighted mean of medians is not a median of the
 combined area, and the Census Bureau does not provide a formula for the
-margin of error of an aggregated median.
+margin of error of an aggregated median. Approximating the median of a
+combined area from the counts in each bin of the underlying table, as the
+Python library census-data-aggregator does (see references), is a better
+approach than a weighted mean of medians.
 
 The formula is an approximation that treats the tract estimates as
 independent. It ignores covariance between estimates and may over- or
@@ -269,6 +276,17 @@ Measures of Error for Derived Estimates," pp. 59-67.
 U.S. Census Bureau (2019). \emph{Worked Examples for Approximating Standard
 Errors Using American Community Survey Data}.
 \url{https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf}
+
+Civic Data Atlas. "MOE computation" (scaling the margin of error of split
+tracts by their weight). \url{https://civicdataatlas.org/moe-computation}
+
+catchmentACS. "MOE propagation" (margin of error of weighted sums of tract
+estimates).
+\url{https://joonho112.github.io/catchmentACS/articles/theory-moe-propagation.html}
+
+L.A. Times Data Desk. census-data-aggregator (approximating medians and
+other measures from aggregated census data).
+\url{https://github.com/datadesk/census-data-aggregator}
 }
 \seealso{
 \code{\link[tidycensus:interpolate_pw]{tidycensus::interpolate_pw()}}, \code{\link[areal:aw_interpolate]{areal::aw_interpolate()}}

@@ -516,10 +516,17 @@ erase_input_sf <- function(
 #' tracts. The weights themselves are treated as fixed, so uncertainty in how
 #' much of a tract's population lies within the area is not included.
 #'
+#' Scaling the margin of error of each tract by its weight follows the
+#' approach for split tracts in the Civic Data Atlas methods and in the
+#' catchmentACS package (see references).
+#'
 #' With `extensive = FALSE` (weighted means, e.g. of tract medians) the margin
 #' of error is dropped. A weighted mean of medians is not a median of the
 #' combined area, and the Census Bureau does not provide a formula for the
-#' margin of error of an aggregated median.
+#' margin of error of an aggregated median. Approximating the median of a
+#' combined area from the counts in each bin of the underlying table, as the
+#' Python library census-data-aggregator does (see references), is a better
+#' approach than a weighted mean of medians.
 #'
 #' The formula is an approximation that treats the tract estimates as
 #' independent. It ignores covariance between estimates and may over- or
@@ -536,6 +543,17 @@ erase_input_sf <- function(
 #' U.S. Census Bureau (2019). *Worked Examples for Approximating Standard
 #' Errors Using American Community Survey Data*.
 #' <https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf>
+#'
+#' Civic Data Atlas. "MOE computation" (scaling the margin of error of split
+#' tracts by their weight). <https://civicdataatlas.org/moe-computation>
+#'
+#' catchmentACS. "MOE propagation" (margin of error of weighted sums of tract
+#' estimates).
+#' <https://joonho112.github.io/catchmentACS/articles/theory-moe-propagation.html>
+#'
+#' L.A. Times Data Desk. census-data-aggregator (approximating medians and
+#' other measures from aggregated census data).
+#' <https://github.com/datadesk/census-data-aggregator>
 #'
 #' @param area_xwalk A area crosswalk data frame created with
 #'   [make_area_xwalk()]. Required for [use_area_xwalk()].
@@ -839,7 +857,22 @@ summarise_weighted_sum <- function(
 
   # The standard error of a constant multiple of an estimate is the constant
   # times the standard error, so the MOE of a weighted estimate is the MOE
-  # times the weight.
+  # times the weight. Squares of the scaled MOEs are then summed (the Census
+  # Bureau's formula for aggregated counts). The ACS handbook and worked
+  # examples do not cover tracts that are only partly within an area, but
+  # other tools that apportion tract data scale each tract's MOE by its weight
+  # in the same way:
+  # - Civic Data Atlas, "MOE computation" (split tracts):
+  #   https://civicdataatlas.org/moe-computation
+  # - catchmentACS, "MOE propagation" (weighted sums; also states that
+  #   the weights are treated as fixed and tracts as independent):
+  #   https://joonho112.github.io/catchmentACS/articles/theory-moe-propagation.html
+  # See also tidycensus::moe_sum() for the zero-estimate rule, and:
+  # - ACS General Handbook, Chapter 8, formula (1), p. 59:
+  #   https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf
+  # - Worked Examples for Approximating Standard Errors, "Sums and
+  #   Differences of Direct Standard Errors":
+  #   https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf
   if (scale_moe) {
     moe <- moe * weight
   }
@@ -912,8 +945,13 @@ summarise_weighted_mean <- function(
   mean_estimate <- dplyr::if_else(denominator > 0, numerator / denominator, NA_real_)
   first_row <- groups$first_row
 
-  # FIXME: Aggregated medians have no valid margin of error (see the "Margins
-  # of error" section of `use_area_xwalk()`).
+  # FIXME: A weighted mean of medians has no valid margin of error (see the
+  # "Margins of error" section of `use_area_xwalk()`). Approximating a median
+  # and its standard error from the counts in each bin follows the approach in
+  # census-data-aggregator by the L.A. Times Data Desk:
+  # https://github.com/datadesk/census-data-aggregator#approximating-medians
+  # Another candidate for an MOE of a weighted mean of tract medians is the
+  # delta-method formula at https://civicdataatlas.org/moe-computation
   dplyr::tibble(
     "{name_col}" := data[[name_col]][first_row],
     "{variable_col}" := data[[variable_col]][first_row],

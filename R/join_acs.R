@@ -81,6 +81,11 @@ join_acs_percent <- function(
 #' positive. If it is exactly zero, for example when the numerator is the
 #' denominator, the formula gives a margin of error of 0 but
 #' [tidycensus::moe_prop()] switches to the ratio formula.
+#'
+#' - ACS General Handbook, Chapter 8, formula (6) p. 64 and formula (7) p. 65:
+#'   <https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf>
+#' - Worked Examples for Approximating Standard Errors, "Proportions/Percents":
+#'   <https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf>
 #' @noRd
 moe_prop_handbook <- function(num, denom, moe_num, moe_denom) {
   result <- tidycensus::moe_prop(num, denom, moe_num, moe_denom)

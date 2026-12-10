@@ -116,6 +116,10 @@ U.S. Census Bureau (2020). \emph{Understanding and Using American Community
 Survey Data: What All Data Users Need to Know}. Chapter 8, "Calculating
 Measures of Error for Derived Estimates," pp. 59-67.
 \url{https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf}
+
+U.S. Census Bureau (2019). \emph{Worked Examples for Approximating Standard
+Errors Using American Community Survey Data}.
+\url{https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf}
 }
 
 \seealso{

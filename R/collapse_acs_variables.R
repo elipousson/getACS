@@ -29,6 +29,10 @@
 #' Measures of Error for Derived Estimates," pp. 59-67.
 #' <https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf>
 #'
+#' U.S. Census Bureau (2019). *Worked Examples for Approximating Standard
+#' Errors Using American Community Survey Data*.
+#' <https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf>
+#'
 #' @param data ACS data frame input.
 #' @inheritParams forcats::fct_collapse
 #' @param name_col Name column name, Default: 'NAME'
@@ -172,8 +176,14 @@ moe_sum_safe <- function(
 #' Percents and their margins of error can't be summed, so they are calculated
 #' from the collapsed estimate and the denominator. The percent margin of error
 #' uses the handbook's formula for proportions (formula 6 in Chapter 8 of the
-#' ACS General Handbook). A denominator is only used if every variable in the
-#' group has the same one. Otherwise the percent is `NA`.
+#' ACS General Handbook, p. 64, falling back to the ratio formula 7 on p. 65 if
+#' the value under the root is negative; see also "Proportions/Percents" in the
+#' Worked Examples for Approximating Standard Errors). A denominator is only
+#' used if every variable in the group has the same one. Otherwise the percent
+#' is `NA`.
+#'
+#' - <https://www.census.gov/content/dam/Census/library/publications/2020/acs/acs_general_handbook_2020_ch08.pdf>
+#' - <https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf>
 #'
 #' @param data Collapsed data with list columns of the unique denominator
 #'   estimate and margin of error.
