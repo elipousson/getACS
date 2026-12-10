@@ -231,3 +231,107 @@ test_that("use_area_xwalk() passes scale_moe to the summary", {
   expect_equal(run()$moe, round(sqrt(3^2 + (0.5 * 8)^2)))
   expect_equal(run(scale_moe = FALSE)$moe, round(sqrt(3^2 + 8^2)))
 })
+
+test_that("summarise_weighted_sum() matches the per-group reference", {
+  data <- random_area_data()
+
+  for (scale_moe in c(TRUE, FALSE)) {
+    for (digits in list(0, 2, NULL)) {
+      expected <- reference_weighted_sum(
+        data,
+        scale_moe = scale_moe,
+        digits = digits
+      )
+      out <- summarise_weighted_sum(
+        data,
+        scale_moe = scale_moe,
+        digits = digits
+      )
+
+      expect_equal(
+        as.data.frame(out),
+        expected,
+        ignore_attr = TRUE,
+        info = paste("scale_moe", scale_moe, "digits", digits)
+      )
+    }
+  }
+})
+
+test_that("summarise_weighted_sum() with digits = NULL does not round", {
+  area_data <- data.frame(
+    NAME = "a",
+    variable = "v",
+    estimate = c(1, 1),
+    moe = c(1, 1),
+    perc_HOUSING20 = c(1 / 3, 1 / 3)
+  )
+
+  out <- summarise_weighted_sum(area_data, digits = NULL)
+
+  expect_equal(out$estimate, 2 / 3)
+  expect_equal(out$moe, sqrt(2) / 3)
+})
+
+test_that("summarise_weighted_sum() keeps first-appearance order and columns", {
+  area_data <- data.frame(
+    NAME = c("b", "a", "b", "a"),
+    variable = c("v2", "v1", "v1", "v2"),
+    estimate = 1:4,
+    moe = 1,
+    perc_HOUSING20 = 1
+  )
+
+  out <- summarise_weighted_sum(area_data)
+
+  expect_named(out, c("NAME", "variable", "estimate", "moe"))
+  expect_equal(out$NAME, c("b", "a", "b", "a"))
+  expect_equal(out$variable, c("v2", "v1", "v1", "v2"))
+})
+
+test_that("summarise_weighted_mean() matches the per-group reference", {
+  data <- random_area_data(seed = 2)
+
+  for (digits in list(0, 2, NULL)) {
+    expected <- reference_weighted_mean(data, digits = digits)
+    out <- summarise_weighted_mean(data, digits = digits)
+
+    expect_equal(
+      as.data.frame(out)[c("NAME", "variable", "estimate")],
+      expected,
+      ignore_attr = TRUE,
+      info = paste("digits", digits)
+    )
+  }
+})
+
+test_that("use_area_xwalk() calculates percents from unrounded sums, then rounds", {
+  # Weighted estimates are 0.4 * 7 = 2.8 (total) and 0.4 * 3 = 1.2 (part).
+  # The percent from unrounded sums is 1.2 / 2.8 = 0.43. From the rounded sums
+  # (1 and 3) it would be 0.33.
+  area_xwalk <- data.frame(GEOID = "A", name = "n1", perc_population = 0.4)
+  data <- data.frame(
+    GEOID = "A",
+    variable = c("T_001", "T_002"),
+    estimate = c(7, 3),
+    moe = c(2, 1),
+    column_id = c("T001", "T002"),
+    column_title = c("Total", "Part"),
+    denominator_column_id = c(NA, "T001"),
+    indent = c(0, 1)
+  )
+  out <- suppressMessages(
+    use_area_xwalk(
+      data,
+      area_xwalk,
+      name_col = "name",
+      weight_col = "perc_population",
+      digits = 0
+    )
+  )
+  part <- out[out$variable == "T_002", ]
+
+  expect_equal(part$estimate, 1)
+  expect_equal(part$denominator_estimate, 3)
+  expect_equal(part$perc_estimate, 0.43)
+})

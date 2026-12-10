@@ -154,6 +154,9 @@ make_block_xwalk <- function(
 #' @param digits Digits to use for the share of each tract's weight (default 5).
 #'   Rounding to fewer digits can set small shares to 0 or distort them by a
 #'   large proportion, and shares then no longer sum to 1 within a tract.
+#'   In [use_area_xwalk()], `digits` rounds the estimates and margins of error
+#'   after any percentages are calculated, so percentages are based on the
+#'   unrounded weighted sums.
 #' @param coverage If `TRUE` (default), it is assumed that area does not cover
 #'   the full extent of the block_xwalk and an additional feature is added with
 #'   the difference between the unioned area geometry and unioned block_xwalk
@@ -762,7 +765,7 @@ use_area_xwalk <- function(
       value_col = value_col,
       moe_col = moe_col,
       name_col = name_col,
-      digits = digits,
+      digits = NULL,
       scale_moe = scale_moe
     )
   } else if (is_false(extensive)) {
@@ -773,7 +776,7 @@ use_area_xwalk <- function(
       value_col = value_col,
       moe_col = moe_col,
       name_col = name_col,
-      digits = digits
+      digits = NULL
     )
 
     if (perc) {
@@ -801,6 +804,26 @@ use_area_xwalk <- function(
   if (reliability) {
     area_data <- assign_acs_reliability(area_data, moe_level = moe_level)
   }
+
+  # Percentages and reliability are calculated from the unrounded sums so
+  # rounding the estimate first can't move them (by several points for small
+  # counts). Estimates and margins of error are rounded last so every value in
+  # a row is consistent.
+  round_cols <- intersect(
+    c(
+      value_col,
+      moe_col,
+      paste0("denominator_", value_col),
+      paste0("denominator_", moe_col)
+    ),
+    names(area_data)
+  )
+
+  area_data[round_cols] <- lapply(
+    area_data[round_cols],
+    round_if,
+    digits = digits
+  )
 
   area_data
   # suppressMessages(
@@ -846,7 +869,84 @@ join_area_xwalk <- function(
   )
 }
 
+#' Sum `x` within each group
+#'
+#' [rowsum()] sums every group in one pass in compiled code. This is much
+#' faster than calling [sum()] once per group when there are many groups.
+#'
+#' @param x Numeric vector.
+#' @param group_id Integer group ids from [vctrs::vec_group_id()]. Groups come
+#'   back in `group_id` order (1, 2, ...).
+#' @returns An unnamed numeric vector with one value per group.
+#' @noRd
+group_sum <- function(x, group_id) {
+  unname(rowsum(x, group_id)[, 1])
+}
+
+#' Is every value of `x` missing within each group?
+#' @inheritParams group_sum
+#' @param group_size Number of rows in each group.
+#' @returns A logical vector with one value per group.
+#' @noRd
+group_all_na <- function(x, group_id, group_size) {
+  group_sum(as.numeric(is.na(x)), group_id) == group_size
+}
+
+#' Largest value of `x` within each group
+#'
+#' Sorting by group and then by value (`NA` first) puts each group's maximum in
+#' the last row of that group's block. Groups with only `NA` return `NA`.
+#'
+#' @inheritParams group_all_na
+#' @returns A numeric vector with one value per group.
+#' @noRd
+group_max <- function(x, group_id, group_size) {
+  sorted <- x[order(group_id, x, na.last = FALSE)]
+  sorted[cumsum(group_size)]
+}
+
+#' Group ids for each combination of name and variable
+#' @returns A list with `group_id`, `first_row` (the first row of each group),
+#'   and `group_size`.
+#' @noRd
+make_area_groups <- function(area_name, variable) {
+  group_id <- vctrs::vec_group_id(dplyr::tibble(area_name, variable))
+  n_group <- attr(group_id, "n")
+
+  list(
+    group_id = group_id,
+    first_row = match(seq_len(n_group), group_id),
+    group_size = tabulate(group_id, n_group)
+  )
+}
+
+#' Round unless `digits` is `NULL`
+#' @noRd
+round_if <- function(x, digits = NULL) {
+  if (is.null(digits)) {
+    return(x)
+  }
+
+  round(x, digits = digits)
+}
+
 #' Summarise ACS data using a weighted sum
+#'
+#' Weighted sums and margins of error for each name and variable. Weighted
+#' estimates and margins of error are calculated once for the whole data frame
+#' and then every group is aggregated at once with [rowsum()].
+#'
+#' Margins of error follow [tidycensus::moe_sum()]: margins of error of nonzero
+#' weighted estimates are squared and summed; among zero estimates only the
+#' largest margin of error counts, once, and it is dropped if all of them are
+#' missing. Rows with a zero or missing weight do not contribute. If
+#' `scale_moe = TRUE` each margin of error is first multiplied by its weight.
+#'
+#' @param digits Digits to round the estimate and margin of error to. Use
+#'   `NULL` to skip rounding, for example to calculate percentages from
+#'   unrounded sums.
+#' @returns A data frame with one row per name and variable, in order of first
+#'   appearance.
 #' @noRd
 summarise_weighted_sum <- function(
   data,
@@ -855,64 +955,71 @@ summarise_weighted_sum <- function(
   variable_col = "variable",
   value_col = "estimate",
   moe_col = "moe",
-  na.rm = TRUE,
   digits = 2,
   scale_moe = TRUE
 ) {
-  # Weighted estimates are made per row before summarising. Inside
-  # `summarise()`, `.data[[value_col]]` refers to the group total once it has
-  # been created, which would make zero-estimate detection depend on the
-  # rounded group total instead of each row.
-  weighted_col <- ".weighted_estimate"
-  moe_input_col <- ".moe_input"
-  data[[weighted_col]] <- data[[value_col]] * data[[weight_col]]
+  estimate <- data[[value_col]]
+  weight <- data[[weight_col]]
+  weighted_estimate <- estimate * weight
 
   # A row with a zero or missing weight is not part of the area so its MOE
   # does not count (not even as a "zero estimate" MOE).
-  has_weight <- !is.na(data[[weight_col]]) & data[[weight_col]] > 0
-  moe_input <- data[[moe_col]]
+  has_weight <- !is.na(weight) & weight > 0
+  moe <- data[[moe_col]]
 
   # The standard error of a constant multiple of an estimate is the constant
   # times the standard error, so the MOE of a weighted estimate is the MOE
   # times the weight.
   if (scale_moe) {
-    moe_input <- moe_input * data[[weight_col]]
+    moe <- moe * weight
   }
 
-  data[[moe_input_col]] <- dplyr::if_else(has_weight, moe_input, NA_real_)
+  moe[!has_weight] <- NA_real_
 
-  dplyr::summarise(
-    data,
-    # Preserve NA values if value_col is all NA
-    "{value_col}" := if_else(
-      all(is.na(.data[[value_col]])),
-      NA_real_,
-      round(
-        sum(.data[[weighted_col]], na.rm = na.rm),
-        digits = digits
-      )
-    ),
-    "{moe_col}" := if_else(
-      # Preseve NA values if there is no MOE to sum (e.g. county or state data
-      # or no row with a weight)
-      all(is.na(.data[[moe_input_col]])),
-      NA_real_,
-      round(
-        tidycensus::moe_sum(
-          moe = .data[[moe_input_col]],
-          estimate = .data[[weighted_col]],
-          na.rm = na.rm
-        ),
-        digits = digits
-      )
-    ),
-    .by = all_of(c(name_col, variable_col))
+  groups <- make_area_groups(data[[name_col]], data[[variable_col]])
+  group_id <- groups$group_id
+  group_size <- groups$group_size
+
+  estimate_sum <- group_sum(dplyr::coalesce(weighted_estimate, 0), group_id)
+  # Preserve NA values if value_col is all NA
+  estimate_sum[group_all_na(estimate, group_id, group_size)] <- NA_real_
+
+  # Zero estimates are tested per row on the weighted estimate (not the group
+  # total). Rows with a missing weighted estimate are not zero estimates.
+  zero_estimate <- !is.na(weighted_estimate) & weighted_estimate == 0
+
+  moe_squared_sum <- group_sum(
+    dplyr::if_else(zero_estimate, 0, dplyr::coalesce(moe, 0)^2),
+    group_id
+  )
+  moe_zero_max <- group_max(
+    dplyr::if_else(zero_estimate, moe, NA_real_),
+    group_id,
+    group_size
+  )
+  moe_sum <- sqrt(moe_squared_sum + dplyr::coalesce(moe_zero_max, 0)^2)
+  # Preserve NA values if there is no MOE to sum (e.g. county or state data or
+  # no row with a weight)
+  moe_sum[group_all_na(moe, group_id, group_size)] <- NA_real_
+
+  first_row <- groups$first_row
+
+  dplyr::tibble(
+    "{name_col}" := data[[name_col]][first_row],
+    "{variable_col}" := data[[variable_col]][first_row],
+    "{value_col}" := round_if(estimate_sum, digits),
+    "{moe_col}" := round_if(moe_sum, digits)
   )
 }
 
 #' Summarise ACS data using a weighted mean
+#'
+#' Weighted means for each name and variable. No margin of error is returned.
+#' Rows with a missing estimate or weight are left out. A group with no rows
+#' left or with weights that sum to zero is `NA`.
+#'
+#' @inheritParams summarise_weighted_sum
 #' @noRd
-#' @importFrom stats weighted.mean
 summarise_weighted_mean <- function(
   data,
   weight_col = "perc_HOUSING20",
@@ -920,30 +1027,27 @@ summarise_weighted_mean <- function(
   variable_col = "variable",
   value_col = "estimate",
   moe_col = "moe",
-  na.rm = TRUE,
   digits = 2
 ) {
-  dplyr::summarise(
-    data,
-    "{value_col}" := if_else(
-      all(is.na(.data[[value_col]])),
-      NA_real_,
-      round(
-        stats::weighted.mean(
-          x = .data[[value_col]],
-          w = .data[[weight_col]],
-          na.rm = na.rm
-        ),
-        digits = digits
-      )
-    ),
-    # FIXME: Explore options to calculate an interpolated MOE per this method:
-    # https://github.com/datadesk/census-data-aggregator#approximating-medians
-    # "{moe_col}" := round(
-    #   weighted.mean(.data[[moe_col]], w = data[[paste0("perc_", weight_col)]], na.rm = na.rm),
-    #   digits = digits
-    # ),
-    .by = all_of(c(name_col, variable_col))
+  estimate <- data[[value_col]]
+  weight <- data[[weight_col]]
+  has_values <- !is.na(estimate) & !is.na(weight)
+
+  groups <- make_area_groups(data[[name_col]], data[[variable_col]])
+  group_id <- groups$group_id
+
+  numerator <- group_sum(dplyr::if_else(has_values, estimate * weight, 0), group_id)
+  denominator <- group_sum(dplyr::if_else(has_values, weight, 0), group_id)
+
+  mean_estimate <- dplyr::if_else(denominator > 0, numerator / denominator, NA_real_)
+  first_row <- groups$first_row
+
+  # FIXME: Aggregated medians have no valid margin of error (see the "Margins
+  # of error" section of `use_area_xwalk()`).
+  dplyr::tibble(
+    "{name_col}" := data[[name_col]][first_row],
+    "{variable_col}" := data[[variable_col]][first_row],
+    "{value_col}" := round_if(mean_estimate, digits)
   )
 }
 

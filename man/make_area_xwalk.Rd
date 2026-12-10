@@ -94,7 +94,10 @@ block_xwalk using \code{\link[sf:geos_unary]{sf::st_point_on_surface()}} and "ce
 
 \item{digits}{Digits to use for the share of each tract's weight (default 5).
 Rounding to fewer digits can set small shares to 0 or distort them by a
-large proportion, and shares then no longer sum to 1 within a tract.}
+large proportion, and shares then no longer sum to 1 within a tract.
+In \code{use_area_xwalk()}, \code{digits} rounds the estimates and margins of error
+after any percentages are calculated, so percentages are based on the
+unrounded weighted sums.}
 
 \item{extensive}{If \code{TRUE} (default) calculate new estimate values as
 weighted sums and re-calculate margin of error with
