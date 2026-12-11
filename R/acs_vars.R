@@ -7,6 +7,8 @@
 #' results.
 #'
 #' @inheritParams label_acs_table_metadata
+#' @param cache `r lifecycle::badge("deprecated")` Ignored. tidycensus (>=
+#'   2.0.0) no longer caches variable metadata.
 #' @inheritParams tidycensus::load_variables
 #' @param geography_levels Ordered vector of geography levels used to convert
 #'   the geography column returned by [tidycensus::load_variables()] into a
@@ -24,7 +26,7 @@
 load_acs_vars <- function(
   year = 2022,
   survey = "acs5",
-  cache = TRUE,
+  cache = deprecated(),
   variable_col = "variable",
   geography_levels = c(
     "block",
@@ -38,12 +40,19 @@ load_acs_vars <- function(
   vars = NULL,
   drop_vars = NULL
 ) {
+  if (lifecycle::is_present(cache)) {
+    lifecycle::deprecate_warn(
+      when = "0.1.1.9004",
+      what = "load_acs_vars(cache)",
+      details = "tidycensus (>= 2.0.0) no longer caches variable metadata."
+    )
+  }
+
   survey <- acs_survey_match(survey)
 
   acs_var_data <- tidycensus::load_variables(
     year = year,
-    dataset = survey,
-    cache = cache
+    dataset = survey
   )
 
   acs_var_data <- dplyr::rename(

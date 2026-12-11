@@ -7,7 +7,7 @@
 load_acs_vars(
   year = 2022,
   survey = "acs5",
-  cache = TRUE,
+  cache = deprecated(),
   variable_col = "variable",
   geography_levels = c("block", "block group", "tract", "county", "state", "us"),
   table = NULL,
@@ -20,8 +20,8 @@ load_acs_vars(
 
 \item{survey}{Survey, "acs5", "acs3", or "acs1".}
 
-\item{cache}{Whether you would like to cache the dataset for future access,
-or load the dataset from an existing cache. Defaults to FALSE.}
+\item{cache}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus (>=
+2.0.0) no longer caches variable metadata.}
 
 \item{variable_col}{Variable column name. Defaults to "variable"}
 
