@@ -6,8 +6,10 @@
 \usage{
 replace_acs_medians(
   data,
-  year,
+  year = NULL,
+  geoid = NULL,
   specs = acs_median_specs(),
+  by = NULL,
   sample_size = NULL,
   sampling_percentage = NULL,
   method = "linear",
@@ -17,31 +19,43 @@ replace_acs_medians(
   moe_col = "moe",
   title_col = "column_title",
   table_title_col = "simple_table_title",
+  year_col = "year",
   digits = 2,
   call = caller_env()
 )
 }
 \arguments{
-\item{data}{Interpolated data with \code{name_col}, \code{variable_col}, \code{value_col},
-\code{moe_col}, \code{title_col} (the column title, to read the bin bounds), and
-\code{table_title_col} columns.}
+\item{data}{Interpolated data with \code{variable_col}, \code{value_col}, \code{moe_col},
+\code{title_col} (the column title, to read the bin bounds), and
+\code{table_title_col} columns and the \code{by} columns.}
 
-\item{year}{ACS 5-year end year, used with \code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}}.}
+\item{year}{ACS end year, used with \code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}} if \code{data}
+has no \code{year_col} column. If it does, the year of each row is used.}
+
+\item{geoid}{GEOID of the place (usually the county) the data is in, used
+with \code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}}. Required with \code{sample_size}.}
 
 \item{specs}{Median variables and their bin tables, Default:
 \code{\link[=acs_median_specs]{acs_median_specs()}}.}
 
-\item{sample_size}{Passed to \code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}}. If there is no
-sampling percentage for \code{year} a warning is issued and the margin of error
-is \code{NA}.}
+\item{by}{Columns identifying one area (and year). Bins are combined and
+medians matched on these columns. If \code{NULL} (default), \code{name_col} and the
+"geography" and "year" columns if \code{data} has them. If \code{data} is a grouped
+data frame, the grouping columns are added to \code{by}.}
 
-\item{sampling_percentage}{Overrides the sampling percentage for \code{year}.}
+\item{sample_size}{Data frame passed to \code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}}, such as
+the output of \code{\link[=get_acs_sample_size]{get_acs_sample_size()}}. If neither \code{sample_size} nor
+\code{sampling_percentage} is supplied, or there is no sampling percentage for
+a year, a warning is issued and the margin of error is \code{NA}.}
+
+\item{sampling_percentage}{A single sampling percentage to use instead of
+\code{sample_size}.}
 
 \item{method}{Interpolation within bins, \code{"linear"} (default, uniform within
 a bin) or \code{"pareto"} (falls back to linear where undefined, such as when
 \code{lower} is 0).}
 
-\item{name_col, variable_col, value_col, moe_col, title_col, table_title_col}{Column names.}
+\item{name_col, variable_col, value_col, moe_col, title_col, table_title_col, year_col}{Column names.}
 
 \item{digits}{Digits to round the median and margin of error to.}
 }
@@ -49,18 +63,23 @@ a bin) or \code{"pareto"} (falls back to linear where undefined, such as when
 \code{data} with medians replaced.
 }
 \description{
-\code{\link[=replace_acs_medians]{replace_acs_medians()}} takes data for one year (and one weight) that has
-been interpolated with \code{\link[=use_area_xwalk]{use_area_xwalk()}} and, for each median variable in
-\code{specs} with bin counts in the data, recalculates the median and margin of
-error with \code{\link[=approx_acs_median]{approx_acs_median()}} from the interpolated (summed) bin counts.
-Other \verb{Median ...} rows keep the weighted mean of tract medians with no
-margin of error. See \code{\link[=approx_acs_median]{approx_acs_median()}} for the method and credit.
+\code{\link[=replace_acs_medians]{replace_acs_medians()}} takes data that has been interpolated with
+\code{\link[=use_area_xwalk]{use_area_xwalk()}} and, for each median variable in \code{specs} with bin counts
+in the data, recalculates the median and margin of error with
+\code{\link[=approx_acs_median]{approx_acs_median()}} from the interpolated (summed) bin counts. Bins are
+combined within each combination of the \code{by} columns, so the data can stack
+several years or geographies. Other \verb{Median ...} rows keep the weighted mean
+of tract medians with no margin of error. See \code{\link[=approx_acs_median]{approx_acs_median()}} for the
+method and credit.
 }
 \details{
 Adds (or updates) an \code{estimate_method} column:
 \itemize{
 \item \code{"bin_interpolation"}: median and margin of error from interpolated bin
-counts.
+counts. The margin of error is \code{NA} if there is no sampling percentage.
+\item \code{"open_ended_moe"}: median from interpolated bin counts, but a bound of
+its margin of error falls in a bin open at either end, so the margin of
+error is \code{NA}.
 \item \code{"open_ended_bin"}: the median falls in a bin open at either end (for
 example "$200,000 or more"); the estimate and margin of error are \code{NA}.
 \item \code{"weighted_mean"}: no bin table in the data; weighted mean of tract
@@ -73,5 +92,5 @@ Los Angeles Times Data Desk. \emph{census-data-aggregator}.
 \url{https://github.com/datadesk/census-data-aggregator}
 }
 \seealso{
-\code{\link[=use_area_xwalk]{use_area_xwalk()}}, \code{\link[=approx_acs_median]{approx_acs_median()}}
+\code{\link[=use_area_xwalk]{use_area_xwalk()}}, \code{\link[=approx_acs_median]{approx_acs_median()}}, \code{\link[=get_acs_sample_size]{get_acs_sample_size()}}
 }

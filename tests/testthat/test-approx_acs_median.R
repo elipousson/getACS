@@ -26,7 +26,8 @@ test_that("approx_acs_median interpolates linearly and gives the datadesk SE", {
   # SE_p = sqrt(87.5 / (40 * 12.5) * 50^2) / 100; bounds at 0.5 +/- SE_p
   expect_equal(res$se, 4.1833, tolerance = 1e-4)
   expect_equal(res$moe, qnorm(0.95) * res$se)
-  expect_false(res$top_coded)
+  expect_false(res$open_ended)
+  expect_false(res$moe_open_ended)
 
   # No sampling percentage, no MOE
   expect_true(is.na(approx_acs_median(c(10, 20, 10), c(0, 10, 20), c(10, 20, 30))$moe))
@@ -44,11 +45,25 @@ test_that("approx_acs_median sorts bins and supports other confidence levels", {
 test_that("approx_acs_median is NA when the median is in an open-ended bin", {
   top <- approx_acs_median(c(1, 1, 10), c(0, 10, 20), c(10, 20, NA), 12.5)
   expect_true(is.na(top$estimate))
-  expect_true(top$top_coded)
+  expect_true(top$open_ended)
 
   bottom <- approx_acs_median(c(10, 1, 1), c(-Inf, 10, 20), c(10, 20, 30))
   expect_true(is.na(bottom$estimate))
-  expect_true(bottom$top_coded)
+  expect_true(bottom$open_ended)
+})
+
+test_that("a MOE bound in an open-ended bin keeps the median but drops the MOE", {
+  res <- approx_acs_median(
+    n = c(1, 1, 50, 48),
+    lower = c(0, 10, 20, 30),
+    upper = c(10, 20, 30, NA),
+    sampling_percentage = 5
+  )
+
+  expect_equal(res$estimate, 29.6)
+  expect_true(is.na(res$moe))
+  expect_false(res$open_ended)
+  expect_true(res$moe_open_ended)
 })
 
 test_that("approx_acs_median is NA without error for empty or missing counts", {
@@ -69,15 +84,66 @@ test_that("pareto interpolation differs from linear within a bin", {
   expect_gt(pareto, 20)
 })
 
-test_that("acs_sampling_percentage looks up the realized interview rate", {
-  expect_equal(
-    acs_sampling_percentage(2010, geography = "county"),
-    6.10218633582253
+test_that("acs_sampling_percentage matches on geoid and year", {
+  sample_size <- data.frame(
+    geoid = c("24510", "24005", "24510"),
+    year = c(2022, 2022, 2021),
+    pct_interviews = c(5.8, 7.1, 6.0),
+    pct_initial = c(13.6, 12.0, 13.0)
   )
-  expect_true(is.na(acs_sampling_percentage(1999)))
 
-  custom <- data.frame(geography = "county", year = 2024, pct_interviews = 5)
-  expect_equal(acs_sampling_percentage(2024, sample_size = custom), 5)
+  expect_equal(
+    acs_sampling_percentage(2022, geoid = "24005", sample_size = sample_size),
+    7.1
+  )
+  expect_equal(
+    acs_sampling_percentage(2021:2022, geoid = "24510", sample_size = sample_size),
+    c(6.0, 5.8)
+  )
+  expect_equal(
+    acs_sampling_percentage(
+      2022,
+      geoid = "24510",
+      sample_size = sample_size,
+      type = "initial"
+    ),
+    13.6
+  )
+  # No row for the place: NA, never another county's rate
+  expect_true(is.na(
+    acs_sampling_percentage(2022, geoid = "06037", sample_size = sample_size)
+  ))
+  expect_error(
+    acs_sampling_percentage(2022, sample_size = sample_size),
+    "geoid.*required"
+  )
+})
+
+test_that("get_acs_sample_size calculates rates from B98001 and B25001", {
+  # Published 2022 ACS 5-year values for Baltimore city
+  local_mocked_bindings(
+    get_acs = function(geography, variables, ...) {
+      tibble::tibble(
+        GEOID = "24510",
+        NAME = "Baltimore city, Maryland",
+        variable = names(variables),
+        estimate = c(40062, 17028, 293555),
+        moe = NA_real_
+      )
+    },
+    .package = "tidycensus"
+  )
+
+  out <- get_acs_sample_size(state = "24", county = "510", year = 2022)
+
+  expect_equal(out$geoid, "24510")
+  expect_equal(out$year, 2022)
+  expect_equal(out$pct_interviews, 17028 / 293555 * 100)
+  expect_equal(out$pct_initial, 40062 / 293555 * 100)
+  expect_equal(
+    acs_sampling_percentage(2022, geoid = "24510", sample_size = out),
+    5.80061657951661
+  )
 })
 
 income_bins <- function(counts, name) {
@@ -105,10 +171,10 @@ interp <- rbind(
     simple_table_title = "Median Gross Rent by Bedrooms"
   )
 )
-sample_size <- data.frame(geography = "county", year = 2024, pct_interviews = 5)
+sample_size <- data.frame(geoid = "24510", year = 2024, pct_interviews = 5)
 
 test_that("replace_acs_medians recomputes medians and flags the method", {
-  out <- replace_acs_medians(interp, year = 2024, sample_size = sample_size)
+  out <- replace_acs_medians(interp, year = 2024, geoid = "24510", sample_size = sample_size)
   inc <- out[out$variable == "B19013_001", ]
 
   expect_equal(inc$estimate[inc$NAME == "a"], 12500)
@@ -136,7 +202,7 @@ test_that("replace_acs_medians keeps an existing estimate_method column", {
   data <- interp
   data$estimate_method <- "ratio"
 
-  out <- replace_acs_medians(data, year = 2024, sample_size = sample_size)
+  out <- replace_acs_medians(data, year = 2024, geoid = "24510", sample_size = sample_size)
 
   expect_equal(out$estimate_method[out$variable == "B19001_002"], rep("ratio", 2))
   expect_equal(out$estimate_method[out$variable == "B25031_001"], rep("weighted_mean", 2))
@@ -144,7 +210,12 @@ test_that("replace_acs_medians keeps an existing estimate_method column", {
 
 test_that("replace_acs_medians warns and drops the MOE without a sample size", {
   expect_warning(
-    out <- replace_acs_medians(interp, year = 1999, sample_size = sample_size),
+    out <- replace_acs_medians(
+      interp,
+      year = 1999,
+      geoid = "24510",
+      sample_size = sample_size
+    ),
     "1999"
   )
   expect_equal(out$estimate[out$variable == "B19013_001" & out$NAME == "a"], 12500)
@@ -161,7 +232,7 @@ test_that("replace_acs_medians adds male and female bins for total age", {
     simple_table_title = c(rep("Sex by Age", 4), "Median Age by Sex")
   )
 
-  out <- replace_acs_medians(age, year = 2024, sample_size = sample_size)
+  out <- replace_acs_medians(age, year = 2024, geoid = "24510", sample_size = sample_size)
 
   expect_equal(out$estimate[out$variable == "B01002_001"], 5)
 })
@@ -188,7 +259,7 @@ test_that("B25031 bedroom medians use the matching B25068 bedroom group", {
     )
   )
 
-  out <- replace_acs_medians(data, year = 2024, sample_size = sample_size)
+  out <- replace_acs_medians(data, year = 2024, geoid = "24510", sample_size = sample_size)
   get <- function(v) out[out$variable == v, ]
 
   expect_equal(get("B25031_002")$estimate, round(500 + 1000 / 3000 * 250, 2))
@@ -202,4 +273,98 @@ test_that("acs_median_specs lists median variables with bin tables", {
 
   expect_named(specs, c("median_var", "bin_table", "ids"))
   expect_true("B19013_001" %in% specs$median_var)
+})
+
+test_that("replace_acs_medians warns without a sample size", {
+  expect_warning(
+    out <- replace_acs_medians(interp, year = 2024),
+    "get_acs_sample_size"
+  )
+  expect_equal(out$estimate[out$variable == "B19013_001" & out$NAME == "a"], 12500)
+  expect_true(is.na(out$moe[out$variable == "B19013_001" & out$NAME == "a"]))
+})
+
+test_that("replace_acs_medians labels medians whose MOE is open-ended", {
+  data <- data.frame(
+    NAME = "a",
+    variable = c("B19013_001", sprintf("B19001_%03d", 2:5)),
+    estimate = c(NA, 1, 1, 50, 48),
+    moe = NA_real_,
+    column_title = c(
+      "Median", "Less than $10,000", "$10,000 to $14,999",
+      "$15,000 to $19,999", "$20,000 or more"
+    )
+  )
+
+  out <- replace_acs_medians(data, sampling_percentage = 5)
+
+  expect_equal(out$estimate[1], 19800)
+  expect_true(is.na(out$moe[1]))
+  expect_equal(out$estimate_method[1], "open_ended_moe")
+})
+
+stacked_years <- function() {
+  titles <- c("Median", "Less than $10,000", "$10,000 to $14,999", "$15,000 to $19,999")
+
+  data.frame(
+    NAME = "a",
+    year = rep(c(2017, 2022), each = 4),
+    variable = rep(c("B19013_001", sprintf("B19001_%03d", 2:4)), 2),
+    estimate = c(NA, 100, 0, 0, NA, 0, 0, 100),
+    moe = NA_real_,
+    column_title = rep(titles, 2)
+  )
+}
+
+test_that("replace_acs_medians keeps stacked years apart", {
+  sample_size <- data.frame(
+    geoid = "24510",
+    year = c(2017, 2022),
+    pct_interviews = c(6, 5)
+  )
+
+  out <- replace_acs_medians(
+    stacked_years(),
+    geoid = "24510",
+    sample_size = sample_size
+  )
+  med <- out[out$variable == "B19013_001", ]
+
+  expect_equal(med$estimate[med$year == 2017], 5000)
+  expect_equal(med$estimate[med$year == 2022], 17500)
+  expect_equal(med$estimate_method, rep("bin_interpolation", 2))
+  # Each year uses its own sampling percentage
+  expect_false(med$moe[1] == med$moe[2])
+})
+
+test_that("replace_acs_medians errors if by can't tell stacked rows apart", {
+  data <- stacked_years()
+  data$vintage <- data$year
+  data$year <- NULL
+
+  expect_error(
+    replace_acs_medians(data, sampling_percentage = 5),
+    "must identify each row"
+  )
+
+  out <- replace_acs_medians(
+    data,
+    by = c("NAME", "vintage"),
+    sampling_percentage = 5
+  )
+  expect_equal(out$estimate[out$variable == "B19013_001"], c(5000, 17500))
+})
+
+test_that("replace_acs_medians uses and keeps the groups of grouped data", {
+  data <- stacked_years()
+  data$vintage <- data$year
+  data$year <- NULL
+
+  out <- replace_acs_medians(
+    dplyr::group_by(data, vintage),
+    sampling_percentage = 5
+  )
+
+  expect_equal(dplyr::group_vars(out), "vintage")
+  expect_equal(out$estimate[out$variable == "B19013_001"], c(5000, 17500))
 })

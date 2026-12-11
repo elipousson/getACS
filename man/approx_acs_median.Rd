@@ -25,7 +25,11 @@ and \code{lower} is \code{-Inf} for an open-ended bottom bin.}
 county. The Data Desk lists 2.5 (1-year ACS) and 12.5 (5-year ACS). If
 \code{NULL}, no margin of error is returned.}
 
-\item{design_factor}{Design factor, Default: 1 (the value for ACS tables).}
+\item{design_factor}{Design factor, Default: 1 (no adjustment). The Census
+Bureau publishes design factors for PUMS characteristics, not for tables.
+With the realized interview rate, a design factor of 1 gave margins of
+error close to published tract margins of error in one comparison (see
+\code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}}).}
 
 \item{method}{Interpolation within bins, \code{"linear"} (default, uniform within
 a bin) or \code{"pareto"} (falls back to linear where undefined, such as when
@@ -36,7 +40,9 @@ a bin) or \code{"pareto"} (falls back to linear where undefined, such as when
 }
 \value{
 A one row data frame with \code{estimate}, \code{moe}, \code{se}, \code{total} (the sum
-of \code{n}), and \code{top_coded} (\code{TRUE} when the median is in an open-ended bin).
+of \code{n}), \code{open_ended} (\code{TRUE} when the median is in a bin open at either
+end), and \code{moe_open_ended} (\code{TRUE} when the median is interpolated but a
+bound of its margin of error is in an open-ended bin).
 }
 \description{
 Counts are additive across tracts but medians are not, so the median of an
@@ -56,9 +62,12 @@ Python package (\code{approximate_median()}) by the Los Angeles Times Data Desk
 \itemize{
 \item Bins are continuous intervals \verb{[lower, upper)} and bounds are parsed from
 ACS column titles, so "$10,000 to $14,999" becomes \verb{[10000, 15000)}.
-\item An open-ended bin has an \code{NA} upper bound (or \code{-Inf} lower bound). If the
-median or either bound of its margin of error falls in it, the result is
-\code{NA} and \code{top_coded} is \code{TRUE}, rather than using an arbitrary maximum.
+\item An open-ended bin has an \code{NA} upper bound (or \code{-Inf} lower bound) rather
+than an arbitrary maximum. If the median falls in it, the estimate and
+margin of error are \code{NA} and \code{open_ended} is \code{TRUE}. If the median can be
+interpolated but either bound of its margin of error falls in an
+open-ended bin, the estimate is kept, the margin of error is \code{NA}, and
+\code{moe_open_ended} is \code{TRUE}.
 \item \code{method = "pareto"} offers Pareto interpolation within a bin (the original
 only offers it for means).
 }

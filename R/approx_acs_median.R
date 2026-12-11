@@ -15,9 +15,12 @@
 #' (MIT license; see `inst/COPYRIGHTS`). Differences from the original:
 #' - Bins are continuous intervals `[lower, upper)` and bounds are parsed from
 #'   ACS column titles, so "$10,000 to $14,999" becomes `[10000, 15000)`.
-#' - An open-ended bin has an `NA` upper bound (or `-Inf` lower bound). If the
-#'   median or either bound of its margin of error falls in it, the result is
-#'   `NA` and `top_coded` is `TRUE`, rather than using an arbitrary maximum.
+#' - An open-ended bin has an `NA` upper bound (or `-Inf` lower bound) rather
+#'   than an arbitrary maximum. If the median falls in it, the estimate and
+#'   margin of error are `NA` and `open_ended` is `TRUE`. If the median can be
+#'   interpolated but either bound of its margin of error falls in an
+#'   open-ended bin, the estimate is kept, the margin of error is `NA`, and
+#'   `moe_open_ended` is `TRUE`.
 #' - `method = "pareto"` offers Pareto interpolation within a bin (the original
 #'   only offers it for means).
 #'
@@ -36,14 +39,20 @@
 #'   [acs_sampling_percentage()] returns the realized interview rate in the
 #'   county. The Data Desk lists 2.5 (1-year ACS) and 12.5 (5-year ACS). If
 #'   `NULL`, no margin of error is returned.
-#' @param design_factor Design factor, Default: 1 (the value for ACS tables).
+#' @param design_factor Design factor, Default: 1 (no adjustment). The Census
+#'   Bureau publishes design factors for PUMS characteristics, not for tables.
+#'   With the realized interview rate, a design factor of 1 gave margins of
+#'   error close to published tract margins of error in one comparison (see
+#'   [acs_sampling_percentage()]).
 #' @param method Interpolation within bins, `"linear"` (default, uniform within
 #'   a bin) or `"pareto"` (falls back to linear where undefined, such as when
 #'   `lower` is 0).
 #' @param level Confidence level of the margin of error in percent, Default: 90
 #'   (the ACS level).
 #' @returns A one row data frame with `estimate`, `moe`, `se`, `total` (the sum
-#'   of `n`), and `top_coded` (`TRUE` when the median is in an open-ended bin).
+#'   of `n`), `open_ended` (`TRUE` when the median is in a bin open at either
+#'   end), and `moe_open_ended` (`TRUE` when the median is interpolated but a
+#'   bound of its margin of error is in an open-ended bin).
 #' @references
 #' Los Angeles Times Data Desk. *census-data-aggregator*.
 #' <https://github.com/datadesk/census-data-aggregator>
@@ -76,8 +85,9 @@ approx_acs_median <- function(
 
   total <- sum(n)
   estimate <- interp_quantile(0.5, n, lower, upper, method)
-  # A median in an open-ended bin is top-coded, not an estimate
-  top_coded <- is.na(estimate) && !anyNA(n) && isTRUE(total > 0)
+  # With counts, a missing median can only be in an open-ended bin
+  open_ended <- is.na(estimate) && !anyNA(n) && isTRUE(total > 0)
+  moe_open_ended <- FALSE
 
   moe <- se <- NA_real_
 
@@ -94,6 +104,8 @@ approx_acs_median <- function(
       method
     )
 
+    # Counts are complete here, so a missing bound is in an open-ended bin
+    moe_open_ended <- anyNA(bounds)
     se <- (bounds[2] - bounds[1]) / 2
     moe <- stats::qnorm(0.5 + level / 200) * se
   }
@@ -103,7 +115,8 @@ approx_acs_median <- function(
     moe = moe,
     se = se,
     total = total,
-    top_coded = top_coded
+    open_ended = open_ended,
+    moe_open_ended = moe_open_ended
   )
 }
 
@@ -220,8 +233,11 @@ parse_acs_bin_bounds <- function(title) {
 #' @param data Long data frame with one row per group and bin.
 #' @param .by Character vector of grouping columns.
 #' @param n_col,lower_col,upper_col Columns with bin counts and bounds.
+#' @param sampling_percentage `NULL`, a single percentage, or one percentage
+#'   for each row of `data` (the first row of each group is used).
 #' @param ... Passed to [approx_acs_median()].
-#' @returns One row per group with the [approx_acs_median()] columns.
+#' @returns One row per group with the `.by` columns and the
+#'   [approx_acs_median()] columns.
 #' @noRd
 approx_acs_median_by <- function(
   data,
@@ -229,75 +245,170 @@ approx_acs_median_by <- function(
   n_col = "estimate",
   lower_col = "lower",
   upper_col = "upper",
+  sampling_percentage = NULL,
   ...
 ) {
-  pieces <- split(data, data[.by], drop = TRUE)
+  if (length(sampling_percentage) == 1) {
+    sampling_percentage <- rep(sampling_percentage, nrow(data))
+  }
 
-  out <- lapply(pieces, function(piece) {
-    cbind(
-      piece[1, .by, drop = FALSE],
-      approx_acs_median(
-        n = piece[[n_col]],
-        lower = piece[[lower_col]],
-        upper = piece[[upper_col]],
-        ...
-      )
+  # vec_split() keeps groups with NA keys (split() drops them)
+  pieces <- vctrs::vec_split(seq_len(nrow(data)), data[.by])
+
+  medians <- lapply(pieces[["val"]], function(rows) {
+    rate <- sampling_percentage[rows[[1]]]
+
+    approx_acs_median(
+      n = data[[n_col]][rows],
+      lower = data[[lower_col]][rows],
+      upper = data[[upper_col]][rows],
+      sampling_percentage = if (is.null(rate) || is.na(rate)) NULL else rate,
+      ...
     )
   })
 
-  out <- do.call(rbind, out)
-  rownames(out) <- NULL
-  out
+  vctrs::vec_cbind(
+    pieces[["key"]],
+    vctrs::vec_rbind(!!!medians)
+  )
 }
 
-#' Sampling percentage for the margin of error of an ACS 5-year median
+#' ACS sample sizes and sampling percentages for the margin of error of a median
 #'
-#' [acs_sampling_percentage()] returns the *realized* interview rate (final
-#' housing unit interviews from table B98001 divided by total housing units)
-#' for the ACS 5-year estimates ending in `year`, for use as the
-#' `sampling_percentage` of [approx_acs_median()]. In a comparison with
+#' [get_acs_sample_size()] downloads the ACS sample size (table B98001) and the
+#' number of housing units (B25001) with [tidycensus::get_acs()] and calculates
+#' the share of housing units in the sample. [acs_sampling_percentage()] looks
+#' up the percentage for a place and year in that table, for use as the
+#' `sampling_percentage` of [approx_acs_median()] and [replace_acs_medians()].
+#'
+#' The *realized* interview rate (`pct_interviews`: final housing unit
+#' interviews divided by housing units) is the default. In a comparison with
 #' published tract margins of error for Baltimore City, the nominal 12.5
-#' percent and the initial addresses selected rate both understated the margin
-#' of error (median ratio of approximate to published 0.57 to 0.75); the
-#' realized interview rate brought the ratio to about 0.8 to 1.1. B98001 is not
-#' published below the county level so the county rate applies to all tracts
-#' and areas in the county.
+#' percent and the initial addresses selected rate (`pct_initial`) both
+#' understated the margin of error (median ratio of approximate to published
+#' 0.57 to 0.75); the realized interview rate brought the ratio to about 0.8
+#' to 1.1. B98001 is not published below the county level so the county rate
+#' applies to all tracts and areas in the county.
 #'
-#' The bundled table (`acs_sample_size.csv`) only covers Baltimore city, Maryland, the state
-#' of Maryland, and the United States. Use `sample_size` for other places.
-#'
-#' @param year ACS 5-year end year(s).
-#' @param geography Geography of the rate: `"county"` (default), `"state"`, or
-#'   `"us"`.
-#' @param type `"interviews"` (default, the realized rate) or `"initial"`.
-#' @param sample_size Data frame with `geography`, `year`, and the rate
-#'   columns `pct_interviews` and `pct_initial`. Defaults to the bundled table.
-#' @returns A numeric vector of percentages the length of `year` (`NA` for
-#'   years not in the table).
+#' @param geography Geography of the sample size: `"county"` (default),
+#'   `"state"`, or `"us"`.
+#' @param state,county Passed to [tidycensus::get_acs()].
+#' @param year ACS end year(s).
+#' @param survey Passed to [tidycensus::get_acs()], Default: `"acs5"`.
+#' @param ... Additional parameters passed to [tidycensus::get_acs()].
+#' @returns [get_acs_sample_size()] returns a tibble with one row per place and
+#'   year: `geoid`, `name`, `year`, `housing_units`, `initial_addresses`,
+#'   `final_interviews`, `pct_initial`, and `pct_interviews`.
 #' @examples
-#' acs_sampling_percentage(2019:2022)
+#' \dontrun{
+#' sample_size <- get_acs_sample_size(state = "MD", county = "Baltimore city", year = 2022)
+#' acs_sampling_percentage(2022, geoid = "24510", sample_size = sample_size)
+#' }
+#' @export
+get_acs_sample_size <- function(
+  geography = "county",
+  state = NULL,
+  county = NULL,
+  year,
+  survey = "acs5",
+  ...
+) {
+  geography <- arg_match0(geography, c("county", "state", "us"))
+  check_number_whole(year[[1]])
+
+  variables <- c(
+    initial_addresses = "B98001_001",
+    final_interviews = "B98001_002",
+    housing_units = "B25001_001"
+  )
+
+  sample_size <- purrr::map(
+    year,
+    \(year_i) {
+      data <- tidycensus::get_acs(
+        geography = geography,
+        variables = variables,
+        state = state,
+        county = county,
+        year = year_i,
+        survey = survey,
+        ...
+      )
+
+      data <- tidyr::pivot_wider(
+        data[c("GEOID", "NAME", "variable", "estimate")],
+        names_from = "variable",
+        values_from = "estimate"
+      )
+
+      tibble::tibble(
+        geoid = data[["GEOID"]],
+        name = data[["NAME"]],
+        year = year_i,
+        housing_units = data[["housing_units"]],
+        initial_addresses = data[["initial_addresses"]],
+        final_interviews = data[["final_interviews"]]
+      )
+    }
+  )
+
+  sample_size <- purrr::list_rbind(sample_size)
+  sample_size[["pct_initial"]] <- sample_size[["initial_addresses"]] /
+    sample_size[["housing_units"]] *
+    100
+  sample_size[["pct_interviews"]] <- sample_size[["final_interviews"]] /
+    sample_size[["housing_units"]] *
+    100
+
+  sample_size
+}
+
+#' @rdname get_acs_sample_size
+#' @param geoid GEOID of the place (for example a county), one value or one
+#'   for each `year`. Required: the rate differs between places.
+#' @param sample_size Data frame with `geoid`, `year`, and the rate column
+#'   (`pct_interviews` or `pct_initial`), such as the output of
+#'   [get_acs_sample_size()].
+#' @param type `"interviews"` (default, the realized rate) or `"initial"`.
+#' @returns [acs_sampling_percentage()] returns a numeric vector of
+#'   percentages the length of `year` (`NA` where `sample_size` has no row for
+#'   the place and year).
 #' @export
 acs_sampling_percentage <- function(
   year,
-  geography = "county",
+  geoid,
+  sample_size,
   type = c("interviews", "initial"),
-  sample_size = NULL
+  call = caller_env()
 ) {
-  type <- arg_match(type)
+  type <- arg_match(type, error_call = call)
   col <- switch(type, interviews = "pct_interviews", initial = "pct_initial")
 
-  sample_size <- sample_size %||%
-    utils::read.csv(
-      system.file("extdata", "acs_sample_size.csv", package = "getACS"),
-      stringsAsFactors = FALSE
+  if (missing(geoid) || is.null(geoid)) {
+    cli_abort(
+      c(
+        "{.arg geoid} is required.",
+        "i" = "The sampling percentage differs between places, so a rate for
+        another place gives the wrong margin of error."
+      ),
+      call = call
     )
+  }
 
-  check_data_frame(sample_size)
-  check_has_name(sample_size, c("geography", "year", col))
+  check_data_frame(sample_size, call = call)
+  check_has_name(sample_size, c("geoid", "year", col), call = call)
 
-  geography_rows <- sample_size[sample_size[["geography"]] == geography, ]
+  if (!length(geoid) %in% c(1, length(year))) {
+    cli_abort(
+      "{.arg geoid} must have one value or one for each {.arg year}.",
+      call = call
+    )
+  }
 
-  geography_rows[[col]][match(year, geography_rows[["year"]])]
+  key <- paste(as.character(geoid), year)
+  table_key <- paste(as.character(sample_size[["geoid"]]), sample_size[["year"]])
+
+  sample_size[[col]][match(key, table_key)]
 }
 
 #' Median variables that can be recalculated from a binned count table
@@ -343,33 +454,47 @@ acs_median_specs <- function() {
 
 #' Replace weighted-mean medians with medians approximated from bin counts
 #'
-#' [replace_acs_medians()] takes data for one year (and one weight) that has
-#' been interpolated with [use_area_xwalk()] and, for each median variable in
-#' `specs` with bin counts in the data, recalculates the median and margin of
-#' error with [approx_acs_median()] from the interpolated (summed) bin counts.
-#' Other `Median ...` rows keep the weighted mean of tract medians with no
-#' margin of error. See [approx_acs_median()] for the method and credit.
+#' [replace_acs_medians()] takes data that has been interpolated with
+#' [use_area_xwalk()] and, for each median variable in `specs` with bin counts
+#' in the data, recalculates the median and margin of error with
+#' [approx_acs_median()] from the interpolated (summed) bin counts. Bins are
+#' combined within each combination of the `by` columns, so the data can stack
+#' several years or geographies. Other `Median ...` rows keep the weighted mean
+#' of tract medians with no margin of error. See [approx_acs_median()] for the
+#' method and credit.
 #'
 #' Adds (or updates) an `estimate_method` column:
 #' - `"bin_interpolation"`: median and margin of error from interpolated bin
-#'   counts.
+#'   counts. The margin of error is `NA` if there is no sampling percentage.
+#' - `"open_ended_moe"`: median from interpolated bin counts, but a bound of
+#'   its margin of error falls in a bin open at either end, so the margin of
+#'   error is `NA`.
 #' - `"open_ended_bin"`: the median falls in a bin open at either end (for
 #'   example "$200,000 or more"); the estimate and margin of error are `NA`.
 #' - `"weighted_mean"`: no bin table in the data; weighted mean of tract
 #'   medians with no margin of error.
 #' - Other rows keep their existing value (`NA` if the column is new).
 #'
-#' @param data Interpolated data with `name_col`, `variable_col`, `value_col`,
-#'   `moe_col`, `title_col` (the column title, to read the bin bounds), and
-#'   `table_title_col` columns.
-#' @param year ACS 5-year end year, used with [acs_sampling_percentage()].
+#' @param data Interpolated data with `variable_col`, `value_col`, `moe_col`,
+#'   `title_col` (the column title, to read the bin bounds), and
+#'   `table_title_col` columns and the `by` columns.
+#' @param year ACS end year, used with [acs_sampling_percentage()] if `data`
+#'   has no `year_col` column. If it does, the year of each row is used.
+#' @param geoid GEOID of the place (usually the county) the data is in, used
+#'   with [acs_sampling_percentage()]. Required with `sample_size`.
 #' @param specs Median variables and their bin tables, Default:
 #'   [acs_median_specs()].
-#' @param sample_size Passed to [acs_sampling_percentage()]. If there is no
-#'   sampling percentage for `year` a warning is issued and the margin of error
-#'   is `NA`.
-#' @param sampling_percentage Overrides the sampling percentage for `year`.
-#' @param name_col,variable_col,value_col,moe_col,title_col,table_title_col
+#' @param by Columns identifying one area (and year). Bins are combined and
+#'   medians matched on these columns. If `NULL` (default), `name_col` and the
+#'   "geography" and "year" columns if `data` has them. If `data` is a grouped
+#'   data frame, the grouping columns are added to `by`.
+#' @param sample_size Data frame passed to [acs_sampling_percentage()], such as
+#'   the output of [get_acs_sample_size()]. If neither `sample_size` nor
+#'   `sampling_percentage` is supplied, or there is no sampling percentage for
+#'   a year, a warning is issued and the margin of error is `NA`.
+#' @param sampling_percentage A single sampling percentage to use instead of
+#'   `sample_size`.
+#' @param name_col,variable_col,value_col,moe_col,title_col,table_title_col,year_col
 #'   Column names.
 #' @param digits Digits to round the median and margin of error to.
 #' @returns `data` with medians replaced.
@@ -377,12 +502,14 @@ acs_median_specs <- function() {
 #' @references
 #' Los Angeles Times Data Desk. *census-data-aggregator*.
 #' <https://github.com/datadesk/census-data-aggregator>
-#' @seealso [use_area_xwalk()], [approx_acs_median()]
+#' @seealso [use_area_xwalk()], [approx_acs_median()], [get_acs_sample_size()]
 #' @export
 replace_acs_medians <- function(
   data,
-  year,
+  year = NULL,
+  geoid = NULL,
   specs = acs_median_specs(),
+  by = NULL,
   sample_size = NULL,
   sampling_percentage = NULL,
   method = "linear",
@@ -392,17 +519,29 @@ replace_acs_medians <- function(
   moe_col = "moe",
   title_col = "column_title",
   table_title_col = "simple_table_title",
+  year_col = "year",
   digits = 2,
   call = caller_env()
 ) {
   check_data_frame(data, call = call)
   check_data_frame(specs, call = call)
   check_has_name(specs, c("median_var", "bin_table", "ids"), call = call)
+  by <- resolve_acs_by(data, by = by, name_col = name_col, call = call)
   check_has_name(
     data,
-    c(name_col, variable_col, value_col, moe_col, title_col),
+    c(variable_col, value_col, moe_col, title_col),
     call = call
   )
+  check_number_decimal(
+    sampling_percentage,
+    min = 0,
+    max = 100,
+    allow_null = TRUE,
+    call = call
+  )
+
+  groups <- dplyr::group_vars(data)
+  data <- dplyr::ungroup(data)
 
   if (!has_name(data, "estimate_method")) {
     data[["estimate_method"]] <- NA_character_
@@ -413,16 +552,15 @@ replace_acs_medians <- function(
     data[["estimate_method"]][which(is_median)] <- "weighted_mean"
   }
 
-  sampling_percentage <- sampling_percentage %||%
-    acs_sampling_percentage(year, sample_size = sample_size)
-
-  if (length(sampling_percentage) != 1 || is.na(sampling_percentage)) {
-    cli::cli_warn(
-      "No ACS sample size for {year}; margin of error will be {.val NA}.",
-      call = call
-    )
-    sampling_percentage <- NULL
-  }
+  row_rate <- resolve_sampling_percentage(
+    data,
+    year = year,
+    geoid = geoid,
+    sample_size = sample_size,
+    sampling_percentage = sampling_percentage,
+    year_col = year_col,
+    call = call
+  )
 
   for (i in seq_len(nrow(specs))) {
     median_rows <- which(data[[variable_col]] == specs$median_var[[i]])
@@ -431,14 +569,30 @@ replace_acs_medians <- function(
       next
     }
 
-    bins <- get_acs_bin_counts(
-      data,
+    bin_rows <- which_acs_bin_rows(
+      data[[variable_col]],
       bin_table = specs$bin_table[[i]],
-      ids = specs$ids[[i]],
-      name_col = name_col,
+      ids = specs$ids[[i]]
+    )
+
+    if (length(bin_rows) == 0) {
+      next
+    }
+
+    check_unique_by(
+      data,
+      by = by,
+      rows = c(median_rows, bin_rows),
       variable_col = variable_col,
+      call = call
+    )
+
+    bins <- get_acs_bin_counts(
+      data[bin_rows, , drop = FALSE],
+      by = by,
       value_col = value_col,
-      title_col = title_col
+      title_col = title_col,
+      rate = row_rate[bin_rows]
     )
 
     if (is.null(bins)) {
@@ -447,9 +601,9 @@ replace_acs_medians <- function(
 
     new <- approx_acs_median_by(
       bins,
-      .by = name_col,
+      .by = by,
       n_col = value_col,
-      sampling_percentage = sampling_percentage,
+      sampling_percentage = bins[[".rate"]],
       method = method
     )
 
@@ -457,93 +611,165 @@ replace_acs_medians <- function(
       data,
       median_rows = median_rows,
       new = new,
-      name_col = name_col,
+      by = by,
       value_col = value_col,
       moe_col = moe_col,
       digits = digits
     )
   }
 
-  data
+  regroup_data(data, groups)
+}
+
+#' Sampling percentage for each row of the data
+#'
+#' @inheritParams replace_acs_medians
+#' @returns `NULL` (no margin of error) or a numeric vector with one
+#'   percentage per row of `data` (`NA` where there is none).
+#' @noRd
+resolve_sampling_percentage <- function(
+  data,
+  year = NULL,
+  geoid = NULL,
+  sample_size = NULL,
+  sampling_percentage = NULL,
+  year_col = "year",
+  call = caller_env()
+) {
+  if (!is.null(sampling_percentage)) {
+    return(rep(sampling_percentage, nrow(data)))
+  }
+
+  if (is.null(sample_size)) {
+    cli::cli_warn(
+      c(
+        "No {.arg sample_size} or {.arg sampling_percentage}; margins of error
+        will be {.val NA}.",
+        "i" = "Use {.fn get_acs_sample_size} to get the sampling percentage for
+        the county."
+      ),
+      call = call
+    )
+
+    return(NULL)
+  }
+
+  if (has_name(data, year_col)) {
+    year <- data[[year_col]]
+  } else if (is.null(year)) {
+    cli_abort(
+      "{.arg year} is required if {.arg data} has no {.field {year_col}}
+      column.",
+      call = call
+    )
+  }
+
+  years <- unique(year)
+
+  rate <- acs_sampling_percentage(
+    years,
+    geoid = geoid,
+    sample_size = sample_size,
+    call = call
+  )
+
+  if (anyNA(rate)) {
+    cli::cli_warn(
+      "No ACS sample size for {.val {geoid}} in {years[is.na(rate)]}; margins
+      of error will be {.val NA}.",
+      call = call
+    )
+  }
+
+  rate[match(rep_len(year, nrow(data)), years)]
+}
+
+#' Rows of the bins for one median variable
+#'
+#' @param variable Variable names.
+#' @param bin_table,ids One row of [acs_median_specs()].
+#' @returns Row numbers.
+#' @noRd
+which_acs_bin_rows <- function(variable, bin_table, ids = NULL) {
+  if (is.null(ids)) {
+    return(which(stringr::str_starts(variable, paste0(bin_table, "_"))))
+  }
+
+  which(variable %in% sprintf("%s_%03d", bin_table, ids))
 }
 
 #' Get the bin counts and bounds for one median variable
 #'
-#' @param bin_table,ids One row of [acs_median_specs()].
-#' @returns A data frame with one row per name and bin (`name_col`, `lower`,
-#'   `upper`, and `value_col`), or `NULL` if the data has no usable bins. Bins
-#'   with the same lower bound (for example male and female) are summed.
+#' @param data The bin rows of the data.
+#' @param rate Sampling percentage for each row of `data`, or `NULL`.
+#' @returns A data frame with one row per `by` group and bin (the `by`
+#'   columns, `lower`, `upper`, `value_col`, and `.rate`), or `NULL` if the
+#'   data has no usable bins. Bins with the same lower bound (for example male
+#'   and female) are summed.
 #' @noRd
 get_acs_bin_counts <- function(
   data,
-  bin_table,
-  ids,
-  name_col = "NAME",
-  variable_col = "variable",
+  by = "NAME",
   value_col = "estimate",
-  title_col = "column_title"
+  title_col = "column_title",
+  rate = NULL
 ) {
-  if (is.null(ids)) {
-    is_bin <- stringr::str_starts(data[[variable_col]], paste0(bin_table, "_"))
-  } else {
-    is_bin <- data[[variable_col]] %in% sprintf("%s_%03d", bin_table, ids)
-  }
-
-  if (!any(is_bin)) {
-    return(NULL)
-  }
-
-  bins <- data[is_bin, c(name_col, variable_col, value_col, title_col)]
-  bins <- cbind(bins, parse_acs_bin_bounds(bins[[title_col]]))
+  bins <- vctrs::vec_cbind(
+    data[c(by, value_col)],
+    parse_acs_bin_bounds(data[[title_col]])
+  )
+  bins[[".rate"]] <- rate %||% NA_real_
 
   # Totals and subtotals do not parse as bins
-  bins <- bins[!is.na(bins[["lower"]]), ]
+  bins <- bins[!is.na(bins[["lower"]]), , drop = FALSE]
 
   if (nrow(bins) == 0) {
     return(NULL)
   }
 
-  # Aggregate on `lower` (never NA) and look `upper` up afterwards:
-  # `aggregate()` drops groups with an NA key, which would lose the open-ended
-  # top bin.
-  summed <- stats::aggregate(
-    bins[value_col],
-    by = bins[c(name_col, "lower")],
-    FUN = sum
+  # Bins with the same lower bound have the same upper bound
+  dplyr::summarise(
+    bins,
+    "{value_col}" := sum(.data[[value_col]]),
+    upper = .data[["upper"]][[1]],
+    .rate = .data[[".rate"]][[1]],
+    .by = dplyr::all_of(c(by, "lower"))
   )
-  summed[["upper"]] <- bins[["upper"]][match(
-    summed[["lower"]],
-    bins[["lower"]]
-  )]
-
-  summed
 }
 
 #' Write recalculated medians into the matching rows of the data
 #'
 #' @param median_rows Row numbers of `data` for one median variable.
-#' @param new Output of [approx_acs_median_by()] with one row per name.
+#' @param new Output of [approx_acs_median_by()] with one row per `by` group.
 #' @noRd
 write_median_rows <- function(
   data,
   median_rows,
   new,
-  name_col = "NAME",
+  by = "NAME",
   value_col = "estimate",
   moe_col = "moe",
   digits = 2
 ) {
-  idx <- match(data[[name_col]][median_rows], new[[name_col]])
+  idx <- vctrs::vec_match(
+    data[median_rows, by, drop = FALSE],
+    new[by]
+  )
   has_new <- !is.na(idx)
   estimate <- new[["estimate"]][idx]
+  moe_open_ended <- new[["moe_open_ended"]][idx]
 
   use_bin <- has_new & !is.na(estimate)
-  use_top <- has_new & is.na(estimate) & new[["top_coded"]][idx]
+  use_top <- has_new & is.na(estimate) & new[["open_ended"]][idx]
 
   rows <- median_rows[use_bin]
   data[[value_col]][rows] <- round(estimate[use_bin], digits)
   data[[moe_col]][rows] <- round(new[["moe"]][idx][use_bin], digits)
-  data[["estimate_method"]][rows] <- "bin_interpolation"
+  data[["estimate_method"]][rows] <- dplyr::if_else(
+    moe_open_ended[use_bin],
+    "open_ended_moe",
+    "bin_interpolation"
+  )
 
   rows <- median_rows[use_top]
   data[[value_col]][rows] <- NA_real_
