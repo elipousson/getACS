@@ -117,7 +117,7 @@ plot_data |>
     color = NA,
     alpha = 0.75,
     perc = TRUE,
-    errorbar_params = list(position = "dodge", linewidth = 0.25)
+    errorbar_params = list(linewidth = 0.25)
   ) +
   scale_y_discrete("Means of transportation to work") +
   scale_fill_viridis_d("Geography") +
@@ -127,7 +127,7 @@ plot_data |>
   theme_minimal()
 ```
 
-The `geom_acs_col()` function calls `geom_acs_errorbar()` (passing the `errorbar_params` argument as additional parameters) and `scale_x_acs()` or `scale_y_acs()` (depending on whether `orientation = "y"` or the default value of `NA`).
+The `geom_acs_col()` function calls `geom_acs_errorbar()` (passing the `errorbar_params` argument as additional parameters, with a position matching the bars) and `scale_x_acs()` or `scale_y_acs()` (for the default `orientation = "y"` or `orientation = "x"`).
 
 For more information on working with Census data in R [read the book *Analyzing US Census Data: Methods, Maps, and Models in R*](https://walker-data.com/census-r) (February 2023).
 

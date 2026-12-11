@@ -1,0 +1,57 @@
+local_decennial_vars_mock <- function(env = parent.frame()) {
+  passed <- new.env()
+  passed$args <- character()
+
+  local_mocked_bindings(
+    load_variables = function(year, dataset, ...) {
+      passed$args <- c(passed$args, names(list(...)))
+      tibble::tibble(
+        name = c("P1_001N", "P1_002N"),
+        label = c(" !!Total:", " !!Total:!!Male:"),
+        concept = "SEX"
+      )
+    },
+    .package = "tidycensus",
+    .env = env
+  )
+
+  passed
+}
+
+test_that("load_decennial_vars() deprecates cache and doesn't pass it on", {
+  passed <- local_decennial_vars_mock()
+
+  lifecycle::expect_deprecated(
+    load_decennial_vars(2020, dataset = "pl", cache = TRUE, quiet = TRUE)
+  )
+  expect_false("cache" %in% passed$args)
+
+  expect_no_warning(
+    vars <- load_decennial_vars(2020, dataset = "pl", quiet = TRUE)
+  )
+  expect_equal(vars$variable, c("P1_001N", "P1_002N"))
+  expect_equal(vars$column_title, c("Total", "Male"))
+})
+
+test_that("load_decennial_vars() warns once for several datasets", {
+  passed <- local_decennial_vars_mock()
+  withr::local_options(lifecycle_verbosity = "warning")
+
+  warnings <- 0
+  vars <- withCallingHandlers(
+    load_decennial_vars(
+      2020,
+      dataset = c("pl", "dhc"),
+      cache = TRUE,
+      quiet = TRUE
+    ),
+    warning = function(cnd) {
+      warnings <<- warnings + 1
+      invokeRestart("muffleWarning")
+    }
+  )
+
+  expect_equal(warnings, 1)
+  expect_setequal(vars$dataset, c("pl", "dhc"))
+  expect_false("cache" %in% passed$args)
+})

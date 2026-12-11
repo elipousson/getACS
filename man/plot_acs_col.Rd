@@ -7,17 +7,23 @@
 plot_acs_col(
   data,
   ...,
-  x = "estimate",
   y = "column_title",
   fill = y,
   facet = "NAME",
   ncol = 1,
+  position = NULL,
+  orientation = "y",
+  value_col = "estimate",
+  moe_col = "moe",
+  perc_prefix = "perc",
+  perc_sep = "_",
   perc = TRUE,
   limits = NULL,
+  errorbar = TRUE,
   errorbar_params = NULL,
   scale_params = list(),
   table = NULL,
-  year = 2022,
+  year = NULL,
   survey = "acs5",
   labs_ext_params = NULL,
   theme = NULL,
@@ -27,50 +33,38 @@ plot_acs_col(
 \arguments{
 \item{data}{An ACS data frame with estimate and margin of error columns.}
 
-\item{...}{
-  Arguments passed on to \code{\link{geom_acs_col}}
-  \describe{
-    \item{\code{orientation}}{Orientation of the bar chart. \code{"y"} (default, and \code{NA})
-draws horizontal bars with the estimate on the x-axis. \code{"x"} draws
-vertical bars with the estimate on the y-axis. Follows the ggplot2
-convention (which differs from earlier versions of this function).}
-    \item{\code{errorbar}}{If \code{TRUE} (default), add an error bar layer using
-\code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}}. If \code{FALSE}, no error bar is added. Any other value
-(e.g. a ggplot2 layer) is returned as-is in place of the default error bar.}
-    \item{\code{scale}}{If \code{TRUE} (default), apply \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}
-to the value axis. If \code{FALSE}, no scale is added. Any other value (e.g. a
-ggplot2 scale) is returned as-is.}
-    \item{\code{errorbar_value,scale_value}}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use
-\code{errorbar} and \code{scale} instead.}
-    \item{\code{value_col}}{Column name for estimate value column. Defaults to
-"estimate".}
-    \item{\code{moe_col}}{Column name for margin of error column. Defaults to
-"moe".}
-    \item{\code{perc_prefix}}{Prefix string for percent value columns.}
-    \item{\code{perc_sep}}{Separator string between \code{perc_prefix} and the \code{value_col}
-and \code{moe_col} strings.}
-    \item{\code{position}}{A position adjustment to use on the data for this layer. This
-can be used in various ways, including to prevent overplotting and
-improving the display. The \code{position} argument accepts the following:
-\itemize{
-\item The result of calling a position function, such as \code{position_jitter()}.
-This method allows for passing extra arguments to the position.
-\item A string naming the position adjustment. To give the position as a
-string, strip the function name of the \code{position_} prefix. For example,
-to use \code{position_jitter()}, give the position as \code{"jitter"}.
-\item For more information and other ways to specify the position, see the
-\link[ggplot2:layer_positions]{layer position} documentation.
-}}
-  }}
+\item{...}{Additional named parameters passed to \code{\link[=geom_acs_col]{geom_acs_col()}} and
+\code{\link[ggplot2:geom_col]{ggplot2::geom_col()}}. Unnamed values and \code{mapping} are an error.}
 
-\item{x, y, fill}{String values with column names mapped to aesthetics.
-Optional if \code{mapping} is supplied.}
+\item{fill}{Name of a column mapped to fill. Defaults to \code{y}. If \code{fill} is
+\code{y}, the legend is hidden because the axis already labels the categories.}
 
 \item{facet}{Name of a column to facet by (using
 \code{\link[ggplot2:facet_wrap]{ggplot2::facet_wrap()}}). Facet order follows the factor levels of the
 column. Set to \code{NULL} for no facets. Defaults to \code{"NAME"}.}
 
 \item{ncol}{Number of facet columns. Defaults to 1.}
+
+\item{position}{Position adjustment for the bars. If \code{NULL} (default), uses
+\code{"dodge"} if a panel has more than one row for a category in \code{y} and
+\code{"stack"} otherwise. See \code{\link[=geom_acs_col]{geom_acs_col()}} for the matching error bar
+position.}
+
+\item{orientation}{Orientation of the bar chart. \code{"y"} (default, and \code{NA})
+draws horizontal bars with the estimate on the x-axis. \code{"x"} draws
+vertical bars with the estimate on the y-axis. Follows the ggplot2
+convention (which differs from earlier versions of this function).}
+
+\item{value_col}{Column name for estimate value column. Defaults to
+"estimate".}
+
+\item{moe_col}{Column name for margin of error column. Defaults to
+"moe".}
+
+\item{perc_prefix}{Prefix string for percent value columns.}
+
+\item{perc_sep}{Separator string between \code{perc_prefix} and the \code{value_col}
+and \code{moe_col} strings.}
 
 \item{perc}{If \code{TRUE}, return percent value and margin of error columns.}
 
@@ -81,10 +75,13 @@ Use \code{NA} for no limit on one end. If \code{NULL} (default), \code{limits} i
 clamping, e.g. for estimates of change over time. To plot percents on a 0
 to 100 scale, rescale the data and set \code{limits = c(0, 100)}.}
 
+\item{errorbar}{If \code{TRUE} (default), add error bars for the margin of error.
+See \code{\link[=geom_acs_col]{geom_acs_col()}}.}
+
 \item{errorbar_params}{Named list of parameters passed to
 \code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}} if \code{errorbar = TRUE}. Merged with the defaults
-\code{list(linewidth = 0.5, width = 0.35, position = "identity")} so you only
-need to supply the values you want to change.}
+\code{list(linewidth = 0.5, width = 0.35)} and a \code{position} matching the bars
+(see \code{position}) so you only need to supply the values you want to change.}
 
 \item{scale_params}{Parameters passed to \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}.
 If \code{labs_ext_params} sets the label for the value axis (\code{x}, or \code{y} if
@@ -92,14 +89,22 @@ If \code{labs_ext_params} sets the label for the value axis (\code{x}, or \code{
 left to \code{\link[ggplot2:labs]{ggplot2::labs()}} so the label is not overridden by the scale.}
 
 \item{table}{Table ID or IDs used to create a source caption with
-\code{\link[=labs_acs_survey]{labs_acs_survey()}}. If \code{NULL}, no caption is added.}
+\code{\link[=labs_acs_survey]{labs_acs_survey()}}. If \code{NULL} (default), uses the unique values of the
+\code{table_id} column of \code{data} if present. If \code{FALSE} or there is no table,
+no source caption is added.}
 
-\item{year, survey}{Year and survey used for the source caption. Ignored if
-\code{table} is \code{NULL}.}
+\item{year}{Year used for the source caption. If \code{NULL} (default), uses the
+\code{year} column of \code{data}, which must have a single value. Ignored if there
+is no source caption.}
+
+\item{survey}{Survey used for the source caption. Defaults to \code{"acs5"}.
+Ignored if there is no source caption.}
 
 \item{labs_ext_params}{A named list of parameters passed to
-\code{\link[ggplot2:labs]{ggplot2::labs()}} (or \code{\link[=labs_acs_survey]{labs_acs_survey()}} if \code{table} is supplied). Use
-\code{caption} to add text before the source caption.}
+\code{\link[ggplot2:labs]{ggplot2::labs()}} (or \code{\link[=labs_acs_survey]{labs_acs_survey()}} for a source caption). Use
+\code{caption} to add text before the source caption and \code{alt} to replace the
+default alt text. Use the \code{table}, \code{year}, and \code{survey} arguments for the
+source caption: \code{labs_ext_params} can't set them.}
 
 \item{theme}{A ggplot2 theme added to the plot. There is no default theme.}
 
@@ -118,6 +123,20 @@ categories with an ordered factor label column) with error bars for the
 margin of error using \code{\link[=geom_acs_col]{geom_acs_col()}}. The plot can be faceted by
 geography. Category order and labels come from the data: the function does
 not recode or reorder values.
+
+The value axis uses \code{value_col} and \code{moe_col} (or the percent columns if
+\code{perc = TRUE}) for both the bars and the error bars.
+
+Each panel must have one row for each category in \code{y}, or one row for each
+combination of \code{y} and \code{fill}. If a panel has more than one row for a
+category (for example, several geographies with \code{facet = NULL}), set \code{fill}
+to the column that tells them apart and the bars and error bars are dodged.
+Error bars can't be stacked, so \code{position = "stack"} (or \code{"identity"}) is an
+error for these data.
+
+The plot gets alt text describing the chart (see \code{\link[ggplot2:get_alt_text]{ggplot2::get_alt_text()}}).
+Set \code{alt} in \code{labs_ext_params} to replace it with a description of what the
+data show.
 }
 \examples{
 acs_data <- data.frame(
@@ -127,6 +146,9 @@ acs_data <- data.frame(
   perc_moe = c(0.05, 0.05, 0.1, 0.35)
 )
 
-plot_acs_col(acs_data, x = "perc_estimate")
+plot_acs_col(acs_data)
+
+# Compare areas in one panel
+plot_acs_col(acs_data, fill = "NAME", facet = NULL)
 }
 \keyword{ggplot2}

@@ -5,20 +5,30 @@
 #' `line_number`, and `column_title` columns similar to those provided in the
 #' prepared Census Reporter metadata used by [label_acs_metadata()].
 #'
+#' @param cache `r lifecycle::badge("deprecated")` Ignored. tidycensus (>=
+#'   2.0.0) no longer caches variable metadata.
 #' @inheritParams tidycensus::load_variables
 #' @keywords internal
 load_decennial_vars <- function(
   year = 2020,
   dataset = NULL,
-  cache = TRUE,
+  cache = deprecated(),
   quiet = FALSE
 ) {
+  if (lifecycle::is_present(cache)) {
+    lifecycle::deprecate_warn(
+      when = "0.1.1.9004",
+      what = "load_decennial_vars(cache)",
+      details = "tidycensus (>= 2.0.0) no longer caches variable metadata."
+    )
+  }
+
   if (length(dataset) > 1) {
     if (length(year) == 1) {
       var_list <- purrr::map(
         dataset,
         \(x) {
-          load_decennial_vars(year, x, cache, quiet)
+          load_decennial_vars(year, x, quiet = quiet)
         }
       )
     } else {
@@ -28,7 +38,7 @@ load_decennial_vars <- function(
         params[["dataset"]],
         params[["year"]],
         \(x, y) {
-          load_decennial_vars(y, x, cache, quiet)
+          load_decennial_vars(y, x, quiet = quiet)
         }
       )
     }
@@ -54,8 +64,7 @@ load_decennial_vars <- function(
 
       df <- possibly_load_variables(
         year = x,
-        dataset = x_dataset,
-        cache = cache
+        dataset = x_dataset
       )
 
       if (isFALSE(df)) {

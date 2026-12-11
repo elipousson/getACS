@@ -9,7 +9,7 @@ geom_acs_col(
   data = NULL,
   position = "stack",
   ...,
-  x = "estimate",
+  x = NULL,
   y = "column_title",
   fill = y,
   value_col = "estimate",
@@ -45,24 +45,25 @@ the plot data. The return value must be a \code{data.frame}, and
 will be used as the layer data. A \code{function} can be created
 from a \code{formula} (e.g. \code{~ head(.x, 10)}).}
 
-\item{position}{A position adjustment to use on the data for this layer. This
-can be used in various ways, including to prevent overplotting and
-improving the display. The \code{position} argument accepts the following:
-\itemize{
-\item The result of calling a position function, such as \code{position_jitter()}.
-This method allows for passing extra arguments to the position.
-\item A string naming the position adjustment. To give the position as a
-string, strip the function name of the \code{position_} prefix. For example,
-to use \code{position_jitter()}, give the position as \code{"jitter"}.
-\item For more information and other ways to specify the position, see the
-\link[ggplot2:layer_positions]{layer position} documentation.
-}}
+\item{position}{Position adjustment for the bars. The error bars use a
+matching position: \code{"stack"} and \code{"identity"} use \code{"identity"} (error bars
+are not stacked, so stack only one bar per category) and \code{"dodge"} (or a
+\code{\link[ggplot2:position_dodge]{ggplot2::position_dodge()}} object) uses \code{\link[ggplot2:position_dodge]{ggplot2::position_dodge()}} with
+the bar width. Other positions (such as \code{"fill"} or \code{"dodge2"}) are an
+error unless \code{errorbar_params} sets \code{position}.}
 
 \item{...}{Additional parameters passed to \code{\link[ggplot2:geom_col]{ggplot2::geom_col()}}. These
 override the defaults \code{color = NA} and \code{alpha = 0.85}. Use
 \code{errorbar_params} to modify the error bar.}
 
-\item{x, y, fill}{String values with column names mapped to aesthetics.
+\item{x}{Name of the value column. Defaults to \code{NULL}, which uses
+\code{value_col} (or the percent value column if \code{perc = TRUE}), the same column
+used for the error bars. Any other column is an error because the error
+bars would not match the bars: set \code{value_col} and \code{moe_col} instead. (For
+backward compatibility, \code{x = value_col} with \code{perc = TRUE} uses the percent
+value column.) Ignored if \code{mapping} is supplied.}
+
+\item{y, fill}{String values with column names mapped to aesthetics.
 Optional if \code{mapping} is supplied.}
 
 \item{value_col}{Column name for estimate value column. Defaults to
@@ -96,8 +97,8 @@ to 100 scale, rescale the data and set \code{limits = c(0, 100)}.}
 
 \item{errorbar_params}{Named list of parameters passed to
 \code{\link[=geom_acs_errorbar]{geom_acs_errorbar()}} if \code{errorbar = TRUE}. Merged with the defaults
-\code{list(linewidth = 0.5, width = 0.35, position = "identity")} so you only
-need to supply the values you want to change.}
+\code{list(linewidth = 0.5, width = 0.35)} and a \code{position} matching the bars
+(see \code{position}) so you only need to supply the values you want to change.}
 
 \item{scale}{If \code{TRUE} (default), apply \code{\link[=scale_x_acs]{scale_x_acs()}} or \code{\link[=scale_y_acs]{scale_y_acs()}}
 to the value axis. If \code{FALSE}, no scale is added. Any other value (e.g. a
