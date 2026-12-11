@@ -154,7 +154,8 @@ load_decennial_vars <- function(
 #'   (>= 2.0.0) requests tables with Census API groups and no longer caches
 #'   table variables.
 #' @inheritParams tidycensus::get_decennial
-#' @inheritDotParams tidycensus::get_decennial
+#' @inheritDotParams tidycensus::get_decennial -output
+#' @inheritParams rlang::args_error_context
 #' @returns A data frame with decennial Census data.
 #' @examples
 #' \dontrun{
@@ -187,11 +188,14 @@ get_decennial_ts <- function(
   geometry = FALSE,
   summary_var = NULL,
   label = TRUE,
-  ...
+  ...,
+  call = caller_env()
 ) {
   if (lifecycle::is_present(cache_table)) {
     deprecate_cache_table("get_decennial_ts")
   }
+
+  dots <- tidy_output_params(..., call = call)
 
   params <- get_geography_params(
     geography,
@@ -235,8 +239,9 @@ get_decennial_ts <- function(
     sumfile = sumfile,
     geometry = geometry,
     summary_var = summary_var,
-    ...,
-    .fn = tidycensus::get_decennial
+    !!!dots,
+    .fn = tidycensus::get_decennial,
+    .call = call
   )
 
   decennial_df <- list_rbind(
@@ -244,11 +249,7 @@ get_decennial_ts <- function(
     names_to = "year"
   )
 
-  decennial_df <- vctrs::vec_cbind(
-    decennial_df,
-    as.data.frame(do.call(cbind, params)),
-    .error_call = call
-  )
+  decennial_df <- bind_geography_params(decennial_df, params, call = call)
 
   if (label) {
     decennial_df <- label_decennial_data(

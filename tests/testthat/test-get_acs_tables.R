@@ -74,14 +74,23 @@ test_that("get_acs_tables works", {
     c("Baltimore city", NA_character_)
   )
 
-  # FIXME: Figure out how to get this test working
-  # acs_multistate_data <- get_acs_geographies(
-  #   geography = c("county", "state"),
-  #   # county = "Baltimore city",
-  #   state = c("VT", "RI"),
-  #   table = "B01003",
-  #   quiet = TRUE
-  # )
+  acs_multistate_data <- get_acs_geographies(
+    geography = c("county", "state"),
+    state = c("VT", "RI"),
+    table = "B01003",
+    quiet = TRUE
+  )
+
+  # Each row is labelled with the state it belongs to
+  expect_setequal(
+    acs_multistate_data[["state"]],
+    c("VT", "RI")
+  )
+
+  expect_identical(
+    stringr::str_sub(acs_multistate_data[["GEOID"]], end = 2),
+    match_state_fips(acs_multistate_data[["state"]])
+  )
 
   acs_ts_data <- get_acs_ts(
     geography = "state",
@@ -253,4 +262,147 @@ test_that("cache_table is deprecated and not passed to tidycensus", {
 
   # No warning without cache_table
   expect_no_warning(get_tables(table = "B01003"))
+})
+
+# Binding geography parameters --------------------------------------------
+
+test_that("match_state_fips() matches abbreviations, names, and FIPS codes", {
+  expect_identical(
+    match_state_fips(c("VT", "rhode island", "24", 6, "XX")),
+    c("50", "44", "24", "06", NA)
+  )
+})
+
+test_that("bind_geography_params() matches multiple states to rows by GEOID", {
+  data <- tibble::tibble(
+    GEOID = c("44001", "44003", "50001", "44", "50"),
+    estimate = 1:5
+  )
+
+  params <- list(geography = "county", state = c("VT", "RI"))
+
+  out <- bind_geography_params(data, params)
+
+  expect_identical(out[["geography"]], rep("county", 5))
+  expect_identical(out[["state"]], c("RI", "RI", "VT", "RI", "VT"))
+
+  # Doesn't fill rows by position when nrow equals the number of states
+  out_2 <- bind_geography_params(data[c(1, 3), ], params)
+  expect_identical(out_2[["state"]], c("RI", "VT"))
+})
+
+test_that("bind_geography_params() collapses multiple counties", {
+  data <- tibble::tibble(GEOID = c("24510", "24005"), estimate = 1:2)
+
+  out <- bind_geography_params(
+    data,
+    list(
+      geography = "county",
+      county = c("Baltimore city", "Baltimore County"),
+      state = "MD"
+    )
+  )
+
+  expect_identical(
+    out[["county"]],
+    rep("Baltimore city, Baltimore County", 2)
+  )
+  expect_identical(out[["state"]], c("MD", "MD"))
+})
+
+test_that("get_acs_geographies() works with multiple states", {
+  local_mocked_bindings(
+    get_acs = function(geography, state = NULL, ...) {
+      fips <- match_state_fips(state)
+      if (identical(geography, "county")) {
+        GEOID <- paste0(rep(fips, each = 2), c("001", "003"))
+      } else {
+        GEOID <- fips
+      }
+      tibble::tibble(
+        GEOID = GEOID,
+        NAME = GEOID,
+        variable = "B01003_001",
+        estimate = 1,
+        moe = 1
+      )
+    },
+    .package = "tidycensus"
+  )
+
+  data <- get_acs_geographies(
+    geography = c("county", "state"),
+    state = c("VT", "RI"),
+    variables = "B01003_001",
+    label = FALSE,
+    perc = FALSE,
+    quiet = TRUE
+  )
+
+  expect_identical(
+    data[["geography"]],
+    c(rep("county", 4), rep("state", 2))
+  )
+  expect_identical(
+    data[["state"]],
+    c("VT", "VT", "RI", "RI", "VT", "RI")
+  )
+})
+
+test_that("get_acs_geographies() reports errors from the caller", {
+  expect_snapshot(
+    get_acs_geographies(
+      geography = "block",
+      variables = "B01003_001",
+      quiet = TRUE
+    ),
+    error = TRUE
+  )
+})
+
+# output = "tidy" -----------------------------------------------------------
+
+test_that("get_acs_tables() and wrappers always request tidy output", {
+  passed <- new.env()
+  passed$output <- character()
+
+  local_mocked_bindings(
+    get_acs = function(geography, variables, output = NULL, ...) {
+      passed$output <- c(passed$output, output %||% "missing")
+      tibble::tibble(
+        GEOID = "24",
+        NAME = "Maryland",
+        variable = if (rlang::is_named(variables)) names(variables) else variables,
+        estimate = 1,
+        moe = 1
+      )
+    },
+    .package = "tidycensus"
+  )
+
+  get_acs_tables(
+    "state",
+    variables = "B01003_001",
+    label = FALSE,
+    quiet = TRUE
+  )
+  get_acs_tables(
+    "state",
+    variables = "B01003_001",
+    output = "tidy",
+    label = FALSE,
+    quiet = TRUE
+  )
+  get_acs_sample_size("state", state = "MD", year = 2022)
+
+  expect_identical(passed$output, rep("tidy", 3))
+})
+
+test_that("wrappers error on output values other than tidy", {
+  expect_snapshot(error = TRUE, {
+    get_acs_tables("state", variables = "B01003_001", output = "wide")
+    get_acs_geographies("state", variables = "B01003_001", output = "wide")
+    get_acs_ts("state", variables = "B01003_001", output = "wide")
+    get_acs_sample_size("state", state = "MD", year = 2022, output = "wide")
+  })
 })

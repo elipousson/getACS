@@ -17,6 +17,7 @@
 #'   [get_acs_ts()]. If length is greater than 1, return the selected years even
 #'   if those years may not be valid to compare.
 #' @inheritParams cli_quiet
+#' @inheritParams rlang::args_error_context
 #' @returns A data frame or sf object.
 #' @export
 #' @importFrom rlang try_fetch
@@ -31,13 +32,15 @@ get_acs_ts <- function(
   county = NULL,
   survey = "acs5",
   ...,
-  quiet = FALSE
+  quiet = FALSE,
+  call = caller_env()
 ) {
   if (lifecycle::is_present(cache_table)) {
     deprecate_cache_table("get_acs_ts")
   }
 
   cli_quiet(quiet)
+  tidy_output_params(..., call = call)
 
   years <- year
 
@@ -59,7 +62,8 @@ get_acs_ts <- function(
               state = state,
               county = county,
               survey = survey,
-              ...
+              ...,
+              call = call
             ),
             data.frame("year" = years[[i]])
           )

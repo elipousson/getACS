@@ -32,7 +32,8 @@ acs_sampling_percentage(
 
 \item{survey}{Passed to \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}, Default: \code{"acs5"}.}
 
-\item{...}{Additional parameters passed to \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}.}
+\item{...}{Additional parameters passed to \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}. \code{output}
+must be \code{"tidy"} (the default) if supplied.}
 
 \item{geoid}{GEOID of the place (for example a county), one value or one
 for each \code{year}. Required: the rate differs between places.}

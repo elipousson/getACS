@@ -40,7 +40,8 @@ get_acs_geographies(
   label = TRUE,
   perc = TRUE,
   geoid_col = "GEOID",
-  quiet = FALSE
+  quiet = FALSE,
+  call = caller_env()
 )
 
 get_acs_geography(
@@ -92,9 +93,6 @@ of 90 (the default), 95, or 99.}
 \item{...}{
   Arguments passed on to \code{\link[tidycensus:get_acs]{tidycensus::get_acs}}
   \describe{
-    \item{\code{output}}{One of "tidy" (the default) in which each row represents an
-enumeration unit-variable combination, or "wide" in which each row
-represents an enumeration unit and the variables are in the columns.}
     \item{\code{zcta}}{The zip code tabulation area(s) for which you are requesting
 data. Specify a single value or a vector of values to get data for more
 than one ZCTA. Numeric or character ZCTA GEOIDs are accepted. When

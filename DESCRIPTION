@@ -29,7 +29,7 @@ Imports:
     scales,
     sf,
     stats,
-    stringr,
+    stringr (>= 1.5.0),
     tibble,
     tidycensus (>= 2.0.0),
     tidyr,

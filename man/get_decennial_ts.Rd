@@ -16,7 +16,8 @@ get_decennial_ts(
   geometry = FALSE,
   summary_var = NULL,
   label = TRUE,
-  ...
+  ...,
+  call = caller_env()
 )
 }
 \arguments{
@@ -64,10 +65,6 @@ formatted label columns to the decennial Census data frame.}
 \item{...}{
   Arguments passed on to \code{\link[tidycensus:get_decennial]{tidycensus::get_decennial}}
   \describe{
-    \item{\code{output}}{One of "tidy" (the default) in which each row represents an
-enumeration unit-variable combination, or "wide" in which each
-row represents an enumeration unit and the variables are in the
-columns.}
     \item{\code{keep_geo_vars}}{if TRUE, keeps all the variables from the Census
 shapefile obtained by tigris.  Defaults to FALSE.  As the shapefile has its own \code{NAME} column, the
 shapefile's name is returned as \code{NAME.x} and the Census name for each geography
@@ -105,6 +102,11 @@ concept to each column of wide output as \code{label} and \code{concept}
 attributes; it has no effect on tidy output. Variables you name yourself in
 \code{variables} keep your names.}
   }}
+
+\item{call}{The execution environment of a currently
+running function, e.g. \code{caller_env()}. The function will be
+mentioned in error messages as the source of the error. See the
+\code{call} argument of \code{\link[rlang:abort]{abort()}} for more information.}
 }
 \value{
 A data frame with decennial Census data.
