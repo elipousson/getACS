@@ -1,10 +1,10 @@
 test_that("xwalk functions work", {
   skip_if_not_installed("sf")
 
-  block_xwalk <- make_block_xwalk(
-    state = "MD",
-    county = "Kent County"
-  )
+  # Cached with fixtures/make-xwalk-fixtures.R (Kent County, Maryland; ACS 5-year
+  # 2022 table B02001) so the test doesn't depend on the Census APIs
+  block_xwalk <- readRDS(test_path("fixtures", "xwalk-block_xwalk.rds"))
+  acs_data <- readRDS(test_path("fixtures", "xwalk-acs_data.rds"))
 
   expect_s3_class(block_xwalk, "sf")
 
@@ -21,14 +21,6 @@ test_that("xwalk functions work", {
   )
 
   expect_s3_class(area_xwalk, "tbl_df")
-
-  acs_data <- get_acs_tables(
-    geography = "tract",
-    state = "MD",
-    county = "Kent County",
-    table = "B02001",
-    year = 2022
-  )
 
   acs_data_interp <- use_area_xwalk(
     data = acs_data,
