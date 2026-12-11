@@ -297,18 +297,21 @@ error.
 the share of the sample in part of a tract, the variance is about the
 share times the tract's variance (domain estimation), so the margin of
 error is about the square root of the share times the tract's. Used here
-as an empirical approximation of sampling plus allocation error: for
-Baltimore City block groups interpolated from tracts (7 tables, 2015 and
-2024 5-year estimates), the margin of error implied by the difference
-from the published block group estimates was 1.2 to 2.6 times the
-\code{"weight"} margin of error, close to (and slightly above) the
-\code{"sqrt_weight"} margin of error, which was 1 to 2.5 times. This was
-checked for single parts of tracts: for areas made of parts of several
-tracts, allocation errors partly cancel and it is likely conservative.
+as an empirical approximation of sampling plus allocation error, checked
+against block groups interpolated from tracts in Baltimore City,
+Philadelphia, and Richmond, Virginia (7 tables, 2015 and 2024 5-year
+estimates). The margin of error implied by the difference from the
+published block group estimates was 1.1 to 2.5 times the \code{"weight"}
+margin of error, rising as the block group's share of the tract falls.
+The \code{"sqrt_weight"} margin of error, 1 to 2.5 times, was within about 20\%
+of it for every range of shares in all three places, sometimes above and
+sometimes below (below in every range in Baltimore). This was checked for single parts of tracts: for areas made of
+parts of several tracts, allocation errors partly cancel and it is likely
+conservative.
 \item \code{"none"}: each tract's full margin of error, as if the whole tract were in
-the area. Conservative: in the same check it was up to 6 times the
+the area. Conservative: in the same check it was about 6 times the
 \code{"weight"} margin of error for block groups with less than 20\% of a
-tract, more than twice the implied margin of error.
+tract, 2.4 to 3 times the implied margin of error.
 }
 
 For tracts entirely within an area (weight 1) all three are the same.
