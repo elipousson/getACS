@@ -159,3 +159,24 @@ test_that("data without denominator columns keeps only counts", {
   expect_false(any(c("perc_estimate", "perc_moe") %in% names(out)))
   expect_equal(out$estimate[out$label == "Parts"], 50)
 })
+
+test_that("collapsed percents use the unrounded sum and round last", {
+  # Small interpolated counts: rounding the sum (0.008) to 2 digits first
+  # would give 0.01 / 0.01 = 1 instead of 0.8
+  data <- data.frame(
+    NAME = "a",
+    variable = c("T_001", "T_002", "T_003"),
+    estimate = c(0.01, 0.004, 0.004),
+    moe = c(0.01, 0.01, 0.01),
+    perc_estimate = c(1, 0.4, 0.4),
+    perc_moe = NA_real_,
+    denominator_estimate = 0.01,
+    denominator_moe = 0.01
+  )
+
+  out <- collapse_acs_variables(data, "Parts" = c("T_002", "T_003"))
+  parts <- out[out$label == "Parts", ]
+
+  expect_equal(parts$perc_estimate, 0.8)
+  expect_equal(parts$estimate, 0.01)
+})

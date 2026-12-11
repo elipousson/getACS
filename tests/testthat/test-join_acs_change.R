@@ -311,3 +311,10 @@ test_that("metadata_cols must be constant within a variable and year", {
     "must have"
   )
 })
+
+test_that("a non-numeric year column is a clear error", {
+  char_years <- change_data
+  char_years$year <- as.character(char_years$year)
+
+  expect_error(join_acs_change(char_years, n_years = 5), "must be a numeric")
+})

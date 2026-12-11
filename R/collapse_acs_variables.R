@@ -161,7 +161,7 @@ moe_sum_safe <- function(
     return(NA_real_)
   }
 
-  round(
+  round_if(
     tidycensus::moe_sum(
       moe,
       estimate = estimate,
@@ -263,19 +263,17 @@ summarise_acs_extensive <- function(
   denominator_cols <- paste0("denominator_", c(value_col, moe_col))
   has_perc <- all(has_name(data, c(perc_cols, denominator_cols)))
 
+  # Sums are left unrounded until percents and reliability are calculated
   data <- dplyr::summarise(
     data,
     "{variable_col}" := list(unique(.data[[variable_col]])),
-    "{value_col}" := round(
-      sum(.data[[value_col]], na.rm = na.rm),
-      digits = digits
-    ),
+    "{value_col}" := sum(.data[[value_col]], na.rm = na.rm),
     "{moe_col}" := moe_sum_safe(
       .data[[moe_col]],
       .data[[value_col]],
       na.rm = na.rm,
       na_zero = na_zero,
-      digits = digits
+      digits = NULL
     ),
     dplyr::across(
       -any_of(
@@ -308,6 +306,9 @@ summarise_acs_extensive <- function(
         moe_level = moe_level
       )
   }
+
+  data[[value_col]] <- round(data[[value_col]], digits = digits)
+  data[[moe_col]] <- round(data[[moe_col]], digits = digits)
 
   data
 }

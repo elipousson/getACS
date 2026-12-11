@@ -110,6 +110,18 @@ join_acs_change <- function(
 
   check_has_name(data, c(by, year_col, value_col), call = call)
 
+  # Earlier years are found by subtracting n from the year
+  if (!is.numeric(data[[year_col]])) {
+    cli_abort(
+      c(
+        "{.field {year_col}} must be a numeric column, not
+        {.obj_type_friendly {data[[year_col]]}}.",
+        "i" = "Convert it, for example with {.code as.integer()}."
+      ),
+      call = call
+    )
+  }
+
   if (use_moe && !has_name(data, moe_col)) {
     cli_abort(
       "{.arg data} needs a {.field {moe_col}} column when {.arg moe} or

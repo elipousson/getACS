@@ -996,7 +996,7 @@ use_area_xwalk_one <- function(
 
   cli::cli_progress_step("Summarizing {.arg data} by {geography}")
 
-  # TODO: Add support for extensive being a logical vector/predicate
+  # `extensive` is a single value here: use_area_xwalk() splits rows by it
   if (is_true(extensive)) {
     area_data <- summarise_weighted_sum(
       area_data,
@@ -1066,15 +1066,6 @@ use_area_xwalk_one <- function(
   )
 
   area_data
-  # suppressMessages(
-  #   label_acs_metadata(
-  #     area_data,
-  #     perc = perc,
-  #     reliability = reliability,
-  #     moe_level = moe_level,
-  #     geoid_col = name_col
-  #   )
-  # )
 }
 
 #' Join ACS data to an area crosswalk data frame
