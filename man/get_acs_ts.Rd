@@ -14,7 +14,8 @@ get_acs_ts(
   county = NULL,
   survey = "acs5",
   ...,
-  quiet = FALSE
+  quiet = FALSE,
+  call = caller_env()
 )
 }
 \arguments{
@@ -57,6 +58,11 @@ expressed as "acs1", "acs3", and "acs5". The default selection is "acs5."}
 \item{quiet}{If \code{FALSE} (default), leave \code{cli.default_handler} option
 unchanged. If \code{TRUE}, set \code{cli.default_handler} to \link{suppressMessages}
 temporarily with \code{\link[rlang:local_options]{rlang::local_options()}}}
+
+\item{call}{The execution environment of a currently
+running function, e.g. \code{caller_env()}. The function will be
+mentioned in error messages as the source of the error. See the
+\code{call} argument of \code{\link[rlang:abort]{abort()}} for more information.}
 }
 \value{
 A data frame or sf object.

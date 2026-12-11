@@ -19,5 +19,15 @@ Useful links:
 \author{
 \strong{Maintainer}: Eli Pousson \email{eli.pousson@gmail.com} (\href{https://orcid.org/0000-0001-8280-1706}{ORCID}) [copyright holder]
 
+Authors:
+\itemize{
+  \item Eli Pousson \email{eli.pousson@gmail.com} (\href{https://orcid.org/0000-0001-8280-1706}{ORCID}) [copyright holder]
+}
+
+Other contributors:
+\itemize{
+  \item Los Angeles Times Data Desk (Author of census-data-aggregator, the approach ported in approx_acs_median()) [contributor, copyright holder]
+}
+
 }
 \keyword{internal}

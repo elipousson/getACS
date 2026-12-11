@@ -11,7 +11,7 @@
 #' @param perc If `FALSE`, return data joined with [join_acs_denominator()] and
 #'   skip joining percent values. Defaults to `TRUE`.
 #' @inheritParams acs_perc_cols
-#' @seealso [tidycensus::moe_prop()], [camiller::calc_shares()]
+#' @seealso [tidycensus::moe_prop()], `camiller::calc_shares()`
 #' @export
 #' @importFrom dplyr filter select left_join mutate join_by
 #' @importFrom tidycensus moe_prop

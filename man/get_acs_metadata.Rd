@@ -25,7 +25,7 @@ get_acs_metadata(
 \item{metadata}{Type of metadata to return, "table" or "column"}
 
 \item{...}{
-  Arguments passed on to \code{\link[readr:read_delim]{readr::read_csv}}
+  Arguments passed on to \code{\link[readr:read_csv]{readr::read_csv}}
   \describe{
     \item{\code{file}}{Either a path to a file, a connection, or literal data (either a
 single string or a raw vector). \code{file} can also be a character vector
@@ -39,7 +39,15 @@ decompressed.
 
 Literal data is most useful for examples and tests. To be recognised as
 literal data, wrap the input with \code{I()}.}
+    \item{\code{delim}}{Single character used to separate fields within a record.}
     \item{\code{quote}}{Single character used to quote strings.}
+    \item{\code{escape_backslash}}{Does the file use backslashes to escape special
+characters? This is more general than \code{escape_double} as backslashes
+can be used to escape the delimiter character, the quote character, or
+to add special characters like \verb{\\\\n}.}
+    \item{\code{escape_double}}{Does the file escape quotes by doubling them?
+i.e. If this option is \code{TRUE}, the value \verb{""""} represents
+a single quote, \verb{\\"}.}
     \item{\code{col_names}}{Either \code{TRUE}, \code{FALSE} or a character vector
 of column names.
 

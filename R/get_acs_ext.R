@@ -69,9 +69,6 @@ vec_tidycensus <- function(..., .fn, .size = NULL, .call = caller_env()) {
   df_list
 }
 
-#' Helper function for get_acs_tables
-#'
-#' @noRd
 #' Warn that `cache_table` is deprecated
 #'
 #' tidycensus (>= 2.0.0) ignores `cache_table` and warns when it is `TRUE`, so
@@ -111,7 +108,7 @@ acs_table_dataset <- function(table, survey = "acs5") {
 #' Table IDs in the variable metadata for a dataset and year
 #'
 #' tidycensus (>= 2.0.0) no longer caches [tidycensus::load_variables()], so
-#' the table IDs are cached in [acs_cache_dir()]. Metadata for a released year
+#' the table IDs are cached in `acs_cache_dir()`. Metadata for a released year
 #' does not change.
 #'
 #' @returns A character vector of table IDs, or `NULL` if the metadata can't
@@ -150,7 +147,7 @@ load_acs_table_ids <- function(year, dataset = "acs5", cache = TRUE) {
 #' Keep the tables that are in the variable metadata for a year
 #'
 #' Tables are checked against the variable metadata from
-#' [tidycensus::load_variables()] (see [load_acs_table_ids()]). Missing tables
+#' [tidycensus::load_variables()] (see `load_acs_table_ids()`). Missing tables
 #' are dropped with a warning. If the metadata for a dataset can't be loaded,
 #' its tables are kept.
 #'
@@ -198,6 +195,35 @@ keep_available_acs_tables <- function(
   table[available]
 }
 
+#' Check and set `output = "tidy"` in parameters passed to tidycensus
+#'
+#' getACS labels, percentages, reliability, and crosswalks all expect the
+#' long ("tidy") data frames returned by [tidycensus::get_acs()] and
+#' [tidycensus::get_decennial()]. This helper errors if any other `output` is
+#' supplied and returns the parameters with `output = "tidy"` set explicitly.
+#'
+#' @param ... Parameters passed to tidycensus.
+#' @inheritParams rlang::args_error_context
+#' @returns A named list of parameters.
+#' @noRd
+tidy_output_params <- function(..., call = caller_env()) {
+  params <- list2(...)
+  output <- params[["output"]] %||% "tidy"
+
+  if (!identical(output, "tidy")) {
+    cli_abort(
+      c(
+        "{.arg output} must be {.val tidy}, not {.val {output}}.",
+        "i" = "Use {.fn pivot_acs_wider} to reshape the returned data."
+      ),
+      call = call
+    )
+  }
+
+  params[["output"]] <- "tidy"
+  params
+}
+
 get_acs_table_alert <- function(...) {
   cli::cli_progress_step(
     "Downloading table {list2(...)[['table']]}"
@@ -222,7 +248,7 @@ get_acs_table_alert <- function(...) {
 #'   (>= 2.0.0) requests tables with Census API groups and no longer caches
 #'   table variables.
 #' @inheritParams tidycensus::get_acs
-#' @inheritDotParams tidycensus::get_acs
+#' @inheritDotParams tidycensus::get_acs -output
 #' @param crs Coordinate reference system to use for returned sf tibble when
 #'   `geometry = TRUE` is passed to [tidycensus::get_acs()]. Defaults to `NULL`.
 #' @param label If `TRUE` (default), label the returned ACS data with
@@ -306,7 +332,7 @@ get_acs_tables <- function(
     variable_col <- "variable_id"
   }
 
-  params <- list2(...)
+  params <- tidy_output_params(..., call = call)
 
   if (!is.null(table)) {
     table <- unique(table)
@@ -350,7 +376,7 @@ get_acs_tables <- function(
     survey = survey,
     variables = variables,
     moe_level = moe_level,
-    ...,
+    !!!params,
     .fn = .fn,
     .call = call
   )
@@ -358,17 +384,11 @@ get_acs_tables <- function(
   acs_data <- list_rbind(acs_list)
 
   if (keep_geography) {
-    geography_cols <- as.data.frame(
-      do.call(
-        cbind,
-        get_geography_params(geography = geography, year = year, ...)
-      )
-    )
-
-    acs_data <- vctrs::vec_cbind(
+    acs_data <- bind_geography_params(
       acs_data,
-      geography_cols,
-      .error_call = call
+      get_geography_params(geography = geography, year = year, ...),
+      geoid_col = "GEOID",
+      call = call
     )
   }
 
@@ -379,13 +399,6 @@ get_acs_tables <- function(
     if (!is.null(crs)) {
       acs_data <- sf::st_transform(acs_data, crs = sf::st_crs(crs))
     }
-  }
-
-  if (identical(params[["output"]], "wide") && label) {
-    cli::cli_warn(
-      "{.arg label} can't be {.code TRUE} when {.code output = 'wide'}"
-    )
-    label <- FALSE
   }
 
   if (!label) {
@@ -443,7 +456,8 @@ get_acs_geographies <- function(
   label = TRUE,
   perc = TRUE,
   geoid_col = "GEOID",
-  quiet = FALSE
+  quiet = FALSE,
+  call = caller_env()
 ) {
   if (lifecycle::is_present(cache_table)) {
     deprecate_cache_table("get_acs_geographies")
@@ -458,6 +472,7 @@ get_acs_geographies <- function(
 
   check_character(geography)
   geography <- unique(geography)
+  tidy_output_params(..., call = call)
 
   acs_data <- map(
     seq_along(geography),
@@ -478,7 +493,8 @@ get_acs_geographies <- function(
         label = label,
         survey = survey,
         perc = perc,
-        geoid_col = geoid_col
+        geoid_col = geoid_col,
+        call = call
       )
     }
   )
@@ -537,7 +553,8 @@ get_acs_geography <- function(
     keep_geography = FALSE,
     label = label,
     perc = perc,
-    geoid_col = geoid_col
+    geoid_col = geoid_col,
+    call = call
   )
 
   if (
@@ -565,10 +582,11 @@ get_acs_geography <- function(
     )
   }
 
-  acs_data <- vctrs::vec_cbind(
+  acs_data <- bind_geography_params(
     acs_data,
-    as.data.frame(do.call(cbind, params)),
-    .error_call = call
+    params,
+    geoid_col = geoid_col,
+    call = call
   )
 
   if (is_true(list2(...)[["geometry"]])) {
@@ -652,5 +670,70 @@ get_geography_params <- function(
       "county" = county,
       "state" = state
     )
+  )
+}
+
+#' Match state names, abbreviations, or FIPS codes to 2-digit FIPS codes
+#'
+#' @param state Character or numeric vector of state names, postal
+#'   abbreviations, or FIPS codes.
+#' @returns Character vector of 2-digit state FIPS codes the same length as
+#'   `state`, with `NA` for any value that doesn't match.
+#' @noRd
+match_state_fips <- function(state) {
+  fips <- dplyr::distinct(
+    tidycensus::fips_codes,
+    state, state_code, state_name
+  )
+
+  state <- stringr::str_to_lower(as.character(state))
+
+  idx <- dplyr::coalesce(
+    vctrs::vec_match(state, stringr::str_to_lower(fips[["state"]])),
+    vctrs::vec_match(state, stringr::str_to_lower(fips[["state_name"]])),
+    vctrs::vec_match(
+      stringr::str_pad(state, 2, pad = "0"),
+      fips[["state_code"]]
+    )
+  )
+
+  fips[["state_code"]][idx]
+}
+
+#' Bind geography parameters to data as columns
+#'
+#' Length-1 parameters are recycled to every row. Multiple states are matched
+#' to rows by the state FIPS prefix of the GEOID column; multiple counties are
+#' collapsed into a single comma-separated string.
+#'
+#' @param data Data frame returned by [tidycensus::get_acs()] or
+#'   [tidycensus::get_decennial()].
+#' @param params Named list of parameters from [get_geography_params()].
+#' @param geoid_col GEOID column name.
+#' @inheritParams rlang::args_error_context
+#' @noRd
+bind_geography_params <- function(
+  data,
+  params,
+  geoid_col = "GEOID",
+  call = caller_env()
+) {
+  state <- params[["state"]]
+
+  if (length(state) > 1) {
+    row_fips <- stringr::str_sub(data[[geoid_col]], end = 2)
+    params[["state"]] <- state[
+      vctrs::vec_match(row_fips, match_state_fips(state))
+    ]
+  }
+
+  if (length(params[["county"]]) > 1) {
+    params[["county"]] <- stringr::str_flatten_comma(params[["county"]])
+  }
+
+  vctrs::vec_cbind(
+    data,
+    dplyr::tibble(!!!params, .rows = nrow(data)),
+    .error_call = call
   )
 }

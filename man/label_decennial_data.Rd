@@ -8,17 +8,17 @@ label_decennial_data(data, year = 2020, dataset = NULL, ...)
 }
 \arguments{
 \item{year}{The year for which you are requesting variables. Either the year
-or endyear of the decennial Census or ACS sample. 5-year ACS data is
-available from 2009 through 2020. 1-year ACS data is available from 2005
-through 2021, with the exception of 2020.}
+of the decennial Census or the year / endyear of the ACS sample. 5-year ACS
+data are available from 2009, and 1-year ACS data from 2005, with the
+exception of 2020.}
 
 \item{dataset}{The dataset name as used on the Census website.  See the Details in this documentation for a full list of dataset names.}
 
 \item{...}{
-  Arguments passed on to \code{\link[=load_decennial_vars]{load_decennial_vars}}
+  Arguments passed on to \code{\link{load_decennial_vars}}
   \describe{
-    \item{\code{cache}}{Whether you would like to cache the dataset for future access,
-or load the dataset from an existing cache. Defaults to FALSE.}
+    \item{\code{cache}}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus (>=
+2.0.0) no longer caches variable metadata.}
   }}
 }
 \description{

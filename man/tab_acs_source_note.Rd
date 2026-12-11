@@ -60,10 +60,10 @@ additional parameters passed to \code{\link[gt:fmt_percent]{gt::fmt_percent()}}.
 \code{\link[=acs_survey_label_table]{acs_survey_label_table()}} and \code{\link[gt:tab_source_note]{gt::tab_source_note()}}.
 }
 \seealso{
-Other gt table: 
-\code{\link{fmt_acs_estimate}()},
-\code{\link{gt_acs}()},
-\code{\link{gt_acs_compare}()}
+Other gt table:
+\code{\link[=fmt_acs_estimate]{fmt_acs_estimate()}},
+\code{\link[=gt_acs]{gt_acs()}},
+\code{\link[=gt_acs_compare]{gt_acs_compare()}}
 }
 \concept{gt table}
 \keyword{gt}

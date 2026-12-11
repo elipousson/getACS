@@ -55,3 +55,17 @@ test_that("load_decennial_vars() warns once for several datasets", {
   expect_setequal(vars$dataset, c("pl", "dhc"))
   expect_false("cache" %in% passed$args)
 })
+
+test_that("get_decennial_ts() reports geography errors from the caller", {
+  expect_snapshot(
+    get_decennial_ts(geography = c("county", "state"), variables = "P1_001N"),
+    error = TRUE
+  )
+})
+
+test_that("get_decennial_ts() errors on output values other than tidy", {
+  expect_snapshot(
+    get_decennial_ts("state", variables = "P1_001N", output = "wide"),
+    error = TRUE
+  )
+})

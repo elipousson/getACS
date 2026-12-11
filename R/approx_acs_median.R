@@ -122,7 +122,7 @@ approx_acs_median <- function(
 
 #' Value at a cumulative proportion of a binned distribution
 #'
-#' @param p Cumulative proportion(s) in [0, 1].
+#' @param p Cumulative proportion(s) between 0 and 1.
 #' @param n Bin counts, ordered by `lower`.
 #' @inheritParams approx_acs_median
 #' @returns A numeric vector the length of `p`; `NA` if the value falls in an
@@ -295,7 +295,8 @@ approx_acs_median_by <- function(
 #' @param state,county Passed to [tidycensus::get_acs()].
 #' @param year ACS end year(s).
 #' @param survey Passed to [tidycensus::get_acs()], Default: `"acs5"`.
-#' @param ... Additional parameters passed to [tidycensus::get_acs()].
+#' @param ... Additional parameters passed to [tidycensus::get_acs()]. `output`
+#'   must be `"tidy"` (the default) if supplied.
 #' @returns [get_acs_sample_size()] returns a tibble with one row per place and
 #'   year: `geoid`, `name`, `year`, `housing_units`, `initial_addresses`,
 #'   `final_interviews`, `pct_initial`, and `pct_interviews`.
@@ -315,6 +316,7 @@ get_acs_sample_size <- function(
 ) {
   geography <- arg_match0(geography, c("county", "state", "us"))
   check_number_whole(year[[1]])
+  dots <- tidy_output_params(...)
 
   variables <- c(
     initial_addresses = "B98001_001",
@@ -325,14 +327,15 @@ get_acs_sample_size <- function(
   sample_size <- purrr::map(
     year,
     \(year_i) {
-      data <- tidycensus::get_acs(
+      data <- exec(
+        tidycensus::get_acs,
         geography = geography,
         variables = variables,
         state = state,
         county = county,
         year = year_i,
         survey = survey,
-        ...
+        !!!dots
       )
 
       data <- tidyr::pivot_wider(
@@ -740,7 +743,7 @@ get_acs_bin_counts <- function(
 #' Write recalculated medians into the matching rows of the data
 #'
 #' @param median_rows Row numbers of `data` for one median variable.
-#' @param new Output of [approx_acs_median_by()] with one row per `by` group.
+#' @param new Output of `approx_acs_median_by()` with one row per `by` group.
 #' @noRd
 write_median_rows <- function(
   data,

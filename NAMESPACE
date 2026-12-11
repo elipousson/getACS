@@ -57,6 +57,8 @@ export(make_area_xwalk)
 export(make_block_xwalk)
 export(pivot_acs_wider)
 export(plot_acs_col)
+export(replace_acs_averages)
+export(replace_acs_medians)
 export(scale_x_acs)
 export(scale_x_acs_estimate)
 export(scale_x_acs_percent)
@@ -65,8 +67,6 @@ export(scale_y_acs)
 export(scale_y_acs_estimate)
 export(scale_y_acs_percent)
 export(scale_y_acs_ts)
-export(replace_acs_averages)
-export(replace_acs_medians)
 export(select_acs)
 export(tab_acs_source_note)
 export(tab_acs_spanner_delim)
@@ -74,93 +74,116 @@ export(use_area_xwalk)
 export(vec_get_acs)
 import(rlang)
 import(tidyselect)
-importFrom(cli,cli_abort)
-importFrom(cli,cli_alert_info)
-importFrom(cli,cli_alert_warning)
-importFrom(cli,cli_bullets)
-importFrom(cli,cli_progress_along)
-importFrom(cli,cli_progress_step)
-importFrom(cli,cli_warn)
-importFrom(cli,col_blue)
-importFrom(cli,pb_bar)
-importFrom(cli,pb_percent)
-importFrom(cli,symbol)
-importFrom(dplyr,across)
-importFrom(dplyr,all_of)
-importFrom(dplyr,distinct)
-importFrom(dplyr,filter)
-importFrom(dplyr,group_by)
-importFrom(dplyr,if_else)
-importFrom(dplyr,join_by)
-importFrom(dplyr,left_join)
-importFrom(dplyr,mutate)
-importFrom(dplyr,rename)
-importFrom(dplyr,row_number)
-importFrom(dplyr,select)
-importFrom(dplyr,summarise)
-importFrom(dplyr,ungroup)
-importFrom(ggplot2,aes)
-importFrom(ggplot2,geom_errorbar)
-importFrom(ggplot2,scale_x_continuous)
-importFrom(ggplot2,scale_y_continuous)
+importFrom(cli,
+  cli_abort,
+  cli_alert_info,
+  cli_alert_warning,
+  cli_bullets,
+  cli_progress_along,
+  cli_progress_step,
+  cli_warn,
+  col_blue,
+  pb_bar,
+  pb_percent,
+  symbol
+)
+importFrom(dplyr,
+  across,
+  all_of,
+  distinct,
+  filter,
+  group_by,
+  if_else,
+  join_by,
+  left_join,
+  mutate,
+  rename,
+  row_number,
+  select,
+  summarise,
+  ungroup
+)
+importFrom(ggplot2,
+  aes,
+  geom_errorbar,
+  scale_x_continuous,
+  scale_y_continuous
+)
 importFrom(glue,glue)
-importFrom(gt,cols_label)
-importFrom(gt,cols_merge_uncert)
-importFrom(gt,fmt)
-importFrom(gt,fmt_number)
-importFrom(gt,fmt_percent)
-importFrom(gt,gt)
-importFrom(gt,md)
-importFrom(gt,tab_source_note)
-importFrom(gt,tab_spanner)
-importFrom(gt,tab_spanner_delim)
+importFrom(gt,
+  cols_label,
+  cols_merge_uncert,
+  fmt,
+  fmt_number,
+  fmt_percent,
+  gt,
+  md,
+  tab_source_note,
+  tab_spanner,
+  tab_spanner_delim
+)
 importFrom(knitr,combine_words)
 importFrom(lifecycle,deprecated)
-importFrom(purrr,list_cbind)
-importFrom(purrr,list_rbind)
-importFrom(purrr,map)
+importFrom(purrr,
+  list_cbind,
+  list_rbind,
+  map
+)
 importFrom(rappdirs,user_cache_dir)
-importFrom(rlang,arg_match0)
-importFrom(rlang,current_env)
-importFrom(rlang,has_name)
-importFrom(rlang,try_fetch)
-importFrom(scales,label_comma)
-importFrom(scales,label_percent)
-importFrom(sf,st_as_sf)
-importFrom(sf,st_crs)
-importFrom(sf,st_difference)
-importFrom(sf,st_drop_geometry)
-importFrom(sf,st_join)
-importFrom(sf,st_make_valid)
-importFrom(sf,st_transform)
-importFrom(sf,st_union)
-importFrom(stats,weighted.mean)
-importFrom(stringr,str_c)
-importFrom(stringr,str_detect)
-importFrom(stringr,str_extract)
-importFrom(stringr,str_pad)
-importFrom(stringr,str_remove)
-importFrom(stringr,str_replace_all)
-importFrom(tidycensus,get_acs)
-importFrom(tidycensus,get_decennial)
-importFrom(tidycensus,load_variables)
-importFrom(tidycensus,moe_prop)
-importFrom(tidycensus,moe_ratio)
-importFrom(tidycensus,moe_sum)
+importFrom(rlang,
+  arg_match0,
+  current_env,
+  has_name,
+  try_fetch
+)
+importFrom(scales,
+  label_comma,
+  label_percent
+)
+importFrom(sf,
+  st_as_sf,
+  st_crs,
+  st_drop_geometry,
+  st_join,
+  st_make_valid,
+  st_transform
+)
+importFrom(stringr,
+  str_c,
+  str_detect,
+  str_extract,
+  str_pad,
+  str_remove,
+  str_replace_all
+)
+importFrom(tidycensus,
+  get_acs,
+  get_decennial,
+  load_variables,
+  moe_prop,
+  moe_ratio,
+  moe_sum
+)
 importFrom(tidyr,pivot_wider)
-importFrom(tidyselect,all_of)
-importFrom(tidyselect,any_of)
-importFrom(tidyselect,eval_select)
-importFrom(tidyselect,everything)
-importFrom(tidyselect,starts_with)
-importFrom(tigris,blocks)
-importFrom(tigris,erase_water)
-importFrom(tigris,tracts)
-importFrom(vctrs,list_drop_empty)
-importFrom(vctrs,vec_assign)
-importFrom(vctrs,vec_cbind)
-importFrom(vctrs,vec_rbind)
-importFrom(vctrs,vec_recycle_common)
-importFrom(vctrs,vec_rep)
-importFrom(vctrs,vec_slice)
+importFrom(tidyselect,
+  all_of,
+  any_of,
+  eval_select,
+  everything,
+  starts_with
+)
+importFrom(tigris,
+  blocks,
+  erase_water,
+  tracts
+)
+importFrom(vctrs,
+  list_drop_empty,
+  vec_assign,
+  vec_cbind,
+  vec_rbind,
+  vec_recycle_common,
+  vec_rep,
+  vec_slice
+)
 importFrom(withr,with_environment)

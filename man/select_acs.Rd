@@ -39,7 +39,7 @@ error columns.}
 error columns along with the supplied column values.}
 
 \item{.fn}{Tidyverse selection helper to use with named ACS columns. Defaults
-to \link[tidyselect:all_of]{tidyselect::any_of}. See \code{\link[dplyr:select]{dplyr::select()}} for an overview of selection
+to \link[tidyselect:any_of]{tidyselect::any_of}. See \code{\link[dplyr:select]{dplyr::select()}} for an overview of selection
 features.}
 }
 \description{
