@@ -255,6 +255,18 @@ for the Median Year Built variable. Ideally, the weight used for aggregation
 should be based on household counts when aggregating a household-level
 variable and population counts when aggregating a individual-level variable.
 }
+\section{Percentages}{
+
+
+With \code{perc = TRUE}, percentages and their margins of error are calculated
+with \code{\link[=join_acs_percent]{join_acs_percent()}} from the unrounded weighted sums, before the
+estimates are rounded to \code{digits}. Where the denominator rounds to 0 (an
+area with only a tiny share of a tract, such as a park or an industrial
+area), the percentage and its margin of error are \code{NA}: a percentage of a
+fraction of a person can't be checked against the rounded estimates and is
+not meaningful.
+}
+
 \section{Margins of error}{
 
 

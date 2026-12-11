@@ -327,3 +327,52 @@ test_that("use_area_xwalk() calculates percents from unrounded sums, then rounds
   expect_equal(part$denominator_estimate, 3)
   expect_equal(part$perc_estimate, 0.43)
 })
+
+test_that("use_area_xwalk() drops percents where the denominator rounds to 0", {
+  # Weighted estimates are 0.001 * 300 = 0.3 (total) and 0.001 * 100 = 0.1
+  # (part). Both round to 0, so the percent (0.33) and its margin of error
+  # would describe a fraction of a person.
+  area_xwalk <- data.frame(
+    GEOID = c("A", "B"),
+    name = c("sliver", "whole"),
+    perc_population = c(0.001, 1)
+  )
+  data <- data.frame(
+    GEOID = rep(c("A", "B"), each = 2),
+    variable = rep(c("T_001", "T_002"), 2),
+    estimate = c(300, 100, 300, 100),
+    moe = c(50, 40, 50, 40),
+    column_id = rep(c("T001", "T002"), 2),
+    column_title = rep(c("Total", "Part"), 2),
+    denominator_column_id = rep(c(NA, "T001"), 2),
+    indent = rep(c(0, 1), 2)
+  )
+  interpolate <- function(digits) {
+    suppressMessages(
+      use_area_xwalk(
+        data,
+        area_xwalk,
+        name_col = "name",
+        weight_col = "perc_population",
+        digits = digits
+      )
+    )
+  }
+
+  out <- interpolate(digits = 0)
+  out <- out[out$variable == "T_002", ]
+  sliver <- out[out$name == "sliver", ]
+  whole <- out[out$name == "whole", ]
+
+  expect_equal(sliver$estimate, 0)
+  expect_equal(sliver$denominator_estimate, 0)
+  expect_true(is.na(sliver$perc_estimate))
+  expect_true(is.na(sliver$perc_moe))
+  expect_equal(whole$perc_estimate, 0.33)
+  expect_false(is.na(whole$perc_moe))
+
+  # With more digits the denominator no longer rounds to 0
+  sliver_2 <- interpolate(digits = 2)
+  sliver_2 <- sliver_2[sliver_2$name == "sliver" & sliver_2$variable == "T_002", ]
+  expect_equal(sliver_2$perc_estimate, 0.33)
+})

@@ -575,6 +575,16 @@ erase_input_sf <- function(
 #' should be based on household counts when aggregating a household-level
 #' variable and population counts when aggregating a individual-level variable.
 #'
+#' @section Percentages:
+#'
+#' With `perc = TRUE`, percentages and their margins of error are calculated
+#' with [join_acs_percent()] from the unrounded weighted sums, before the
+#' estimates are rounded to `digits`. Where the denominator rounds to 0 (an
+#' area with only a tiny share of a tract, such as a park or an industrial
+#' area), the percentage and its margin of error are `NA`: a percentage of a
+#' fraction of a person can't be checked against the rounded estimates and is
+#' not meaningful.
+#'
 #' @section Margins of error:
 #'
 #' Aggregated estimates are weighted sums of the tract estimates. Margins of
@@ -1113,6 +1123,12 @@ use_area_xwalk_one <- function(
 
   if (perc && all(has_name(area_data, c(name_col, "denominator_column_id")))) {
     area_data <- join_acs_percent(area_data, geoid_col = name_col)
+    area_data <- drop_zero_denominator_perc(
+      area_data,
+      value_col = value_col,
+      moe_col = moe_col,
+      digits = digits
+    )
   }
 
   if (reliability) {
@@ -1227,6 +1243,46 @@ make_area_groups <- function(area_name, variable) {
 
 #' Round unless `digits` is `NULL`
 #' @noRd
+#' Drop percents where the rounded denominator is zero
+#'
+#' Percents are calculated from unrounded weighted sums. An area with a tiny
+#' weight from a tract (for example a sliver of a tract in a park) can have a
+#' denominator of a fraction of a person, which gives a percent such as 0.2 /
+#' 0.2 = 100% next to an estimate and denominator that both round to 0. Those
+#' percents and their margins of error are set to `NA`, as
+#' [join_acs_percent()] gives for a zero denominator.
+#'
+#' @param digits Digits the estimates are rounded to. If `NULL`, only
+#'   denominators that are exactly zero are dropped.
+#' @noRd
+drop_zero_denominator_perc <- function(
+  data,
+  value_col = "estimate",
+  moe_col = "moe",
+  digits = NULL,
+  denominator_prefix = "denominator_"
+) {
+  perc_cols <- intersect(
+    acs_perc_cols(value_col = value_col, moe_col = moe_col),
+    names(data)
+  )
+  denominator_col <- paste0(denominator_prefix, value_col)
+
+  if (length(perc_cols) == 0 || !has_name(data, denominator_col)) {
+    return(data)
+  }
+
+  denominator <- round_if(data[[denominator_col]], digits = digits)
+  is_zero <- !is.na(denominator) & denominator == 0
+
+  data[perc_cols] <- lapply(data[perc_cols], function(x) {
+    x[is_zero] <- NA_real_
+    x
+  })
+
+  data
+}
+
 round_if <- function(x, digits = NULL) {
   if (is.null(digits)) {
     return(x)
