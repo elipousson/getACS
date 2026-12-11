@@ -48,7 +48,7 @@ use_area_xwalk(
   digits = 0,
   perc = TRUE,
   extensive = TRUE,
-  scale_moe = TRUE,
+  moe_scale = c("weight", "sqrt_weight", "none"),
   reliability = FALSE,
   moe_level = 90,
   universe_weights = acs_universe_weights(),
@@ -203,11 +203,11 @@ each estimate as a percent share of the denominator value and use
 \code{\link[tidycensus:moe_prop]{tidycensus::moe_prop()}} to calculate a new margin of error for the percent
 estimate.}
 
-\item{scale_moe}{If \code{TRUE} (default) and \code{extensive = TRUE}, multiply each
-tract's margin of error by its weight (\code{weight_col}) before combining
-margins of error. If \code{FALSE}, use each tract's full margin of error. See
-the "Margins of error" section. \code{weight_col} must be a share between 0
-and 1.}
+\item{moe_scale}{What to multiply each tract's margin of error by before
+combining margins of error with \code{extensive = TRUE}: \code{"weight"} (default),
+the tract's weight (\code{weight_col}); \code{"sqrt_weight"}, the square root of the
+weight; or \code{"none"}, to use each tract's full margin of error. See the
+"Margins of error" section. \code{weight_col} must be a share between 0 and 1.}
 
 \item{reliability}{If \code{TRUE}, use \code{\link[=assign_acs_reliability]{assign_acs_reliability()}} to assign a
 reliability value to estimate values based on the specified \code{moe_level}.}
@@ -278,20 +278,40 @@ estimates are zero, only the largest margin of error among them is included
 once (see \code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}). Tract estimates with a zero or missing
 weight do not contribute.
 
-By default (\code{scale_moe = TRUE}) the margin of error of each tract is first
-multiplied by the tract's weight (the share of the tract assigned to the
-area). This follows from the standard error of a constant multiple of an
-estimate being the constant times the standard error. It is also the
-approach used by other tools that apportion tract data, but the ACS handbook
-and worked examples do not address tracts that are only partly within an
-area. Set \code{scale_moe = FALSE} to use each tract's full margin of error, which
-gives larger margins of error when areas include small shares of many
-tracts. The weights themselves are treated as fixed, so uncertainty in how
-much of a tract's population lies within the area is not included.
+\code{moe_scale} sets what each tract's margin of error is multiplied by before
+they are combined. The ACS handbook and worked examples do not address
+tracts that are only partly within an area, so none of the options is a
+Census Bureau method:
+\itemize{
+\item \code{"weight"} (default): the tract's weight (the share of the tract assigned
+to the area). The standard error of a constant multiple of an estimate is
+the constant times the standard error, so this is the sampling error of
+the weighted estimate. It is the approach for split tracts in the Civic
+Data Atlas methods and the catchmentACS package (see references). It
+treats the weights as exact, so it leaves out allocation error: the
+difference between a share of the tract estimate and the true value for
+the part of the tract in the area (the area's population is not a random
+share of the tract's). For small shares of tracts this understates the
+error.
+\item \code{"sqrt_weight"}: the square root of the weight. For a direct estimate from
+the share of the sample in part of a tract, the variance is about the
+share times the tract's variance (domain estimation), so the margin of
+error is about the square root of the share times the tract's. Used here
+as an empirical approximation of sampling plus allocation error: for
+Baltimore City block groups interpolated from tracts (7 tables, 2015 and
+2024 5-year estimates), the margin of error implied by the difference
+from the published block group estimates was 1.2 to 2.6 times the
+\code{"weight"} margin of error, close to (and slightly above) the
+\code{"sqrt_weight"} margin of error, which was 1 to 2.5 times. This was
+checked for single parts of tracts: for areas made of parts of several
+tracts, allocation errors partly cancel and it is likely conservative.
+\item \code{"none"}: each tract's full margin of error, as if the whole tract were in
+the area. Conservative: in the same check it was up to 6 times the
+\code{"weight"} margin of error for block groups with less than 20\% of a
+tract, more than twice the implied margin of error.
+}
 
-Scaling the margin of error of each tract by its weight follows the
-approach for split tracts in the Civic Data Atlas methods and in the
-catchmentACS package (see references).
+For tracts entirely within an area (weight 1) all three are the same.
 
 With \code{extensive = FALSE} (weighted means, e.g. of tract medians) the margin
 of error is dropped. A weighted mean of medians is not a median of the

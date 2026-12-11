@@ -23,7 +23,7 @@ run_weights <- function(data = weight_data, ...) {
       name_col = "name",
       perc = FALSE,
       digits = 2,
-      scale_moe = FALSE,
+      moe_scale = "none",
       ...
     )
   )

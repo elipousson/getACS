@@ -44,7 +44,7 @@ test_that("summarise_weighted_sum() tests zero estimates per row, not on the rou
     perc_HOUSING20 = c(0.1, 0.1)
   )
 
-  out <- summarise_weighted_sum(area_data, digits = 0, scale_moe = FALSE)
+  out <- summarise_weighted_sum(area_data, digits = 0, moe_scale = "none")
 
   expect_equal(out$estimate, 0)
   expect_equal(out$moe, 50)
@@ -161,10 +161,20 @@ test_that("summarise_weighted_sum() scales each MOE by its weight by default", {
   )
 
   scaled <- summarise_weighted_sum(area_data, digits = 2)
-  unscaled <- summarise_weighted_sum(area_data, digits = 2, scale_moe = FALSE)
+  sqrt_scaled <- summarise_weighted_sum(
+    area_data,
+    digits = 2,
+    moe_scale = "sqrt_weight"
+  )
+  unscaled <- summarise_weighted_sum(area_data, digits = 2, moe_scale = "none")
 
   expect_equal(scaled$estimate, 6)
+  expect_equal(sqrt_scaled$estimate, 6)
   expect_equal(scaled$moe, round(sqrt((0.5 * 30)^2 + (0.1 * 40)^2), 2))
+  expect_equal(
+    sqrt_scaled$moe,
+    round(sqrt(0.5 * 30^2 + 0.1 * 40^2), 2)
+  )
   expect_equal(unscaled$moe, 50)
 })
 
@@ -194,7 +204,7 @@ test_that("scaled zero estimates contribute their largest scaled MOE once", {
   expect_equal(out$moe, round(sqrt(10^2 + 3^2), 2))
 })
 
-test_that("use_area_xwalk() passes scale_moe to the summary", {
+test_that("use_area_xwalk() passes moe_scale to the summary", {
   area_xwalk <- data.frame(
     GEOID = c("A", "B"),
     name = c("n1", "n1"),
@@ -221,22 +231,27 @@ test_that("use_area_xwalk() passes scale_moe to the summary", {
   }
 
   expect_equal(run()$moe, round(sqrt(3^2 + (0.5 * 8)^2)))
-  expect_equal(run(scale_moe = FALSE)$moe, round(sqrt(3^2 + 8^2)))
+  expect_equal(
+    run(moe_scale = "sqrt_weight")$moe,
+    round(sqrt(3^2 + 0.5 * 8^2))
+  )
+  expect_equal(run(moe_scale = "none")$moe, round(sqrt(3^2 + 8^2)))
+  expect_error(run(moe_scale = "scaled"), "moe_scale")
 })
 
 test_that("summarise_weighted_sum() matches the per-group reference", {
   data <- random_area_data()
 
-  for (scale_moe in c(TRUE, FALSE)) {
+  for (moe_scale in c("weight", "sqrt_weight", "none")) {
     for (digits in list(0, 2, NULL)) {
       expected <- reference_weighted_sum(
         data,
-        scale_moe = scale_moe,
+        moe_scale = moe_scale,
         digits = digits
       )
       out <- summarise_weighted_sum(
         data,
-        scale_moe = scale_moe,
+        moe_scale = moe_scale,
         digits = digits
       )
 
@@ -244,7 +259,7 @@ test_that("summarise_weighted_sum() matches the per-group reference", {
         as.data.frame(out),
         expected,
         ignore_attr = TRUE,
-        info = paste("scale_moe", scale_moe, "digits", digits)
+        info = paste("moe_scale", moe_scale, "digits", digits)
       )
     }
   }

@@ -5,7 +5,7 @@
 reference_weighted_sum <- function(
   data,
   weight_col = "perc_HOUSING20",
-  scale_moe = TRUE,
+  moe_scale = "weight",
   digits = 2
 ) {
   groups <- unique(data[c("NAME", "variable")])
@@ -18,9 +18,12 @@ reference_weighted_sum <- function(
     weighted <- d$estimate * weight
     has_weight <- !is.na(weight) & weight > 0
     moe <- d$moe
-    if (scale_moe) {
-      moe <- moe * weight
-    }
+    moe <- switch(
+      moe_scale,
+      weight = moe * weight,
+      sqrt_weight = moe * sqrt(weight),
+      none = moe
+    )
     moe[!has_weight] <- NA_real_
 
     estimate <- if (all(is.na(d$estimate))) {
