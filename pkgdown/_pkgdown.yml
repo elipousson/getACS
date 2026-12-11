@@ -12,6 +12,7 @@ reference:
 - title: Interpolate ACS data across areas
   contents:
   - starts_with("make_")
+  - '`assess_area_xwalk`'
   - '`assign_acs_reliability`'
 - title: Format gt tables and ACS data frames
   contents:
