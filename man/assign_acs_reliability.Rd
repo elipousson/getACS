@@ -31,7 +31,7 @@ or "esri". In both cases, the added reliability column values are "high",
 "medium", or "low".}
 
 \item{digits}{Number of digits to use for values in the coefficient of
-variation column. Passed to \code{\link[base:Round]{base::round()}}.}
+variation column. Passed to \code{\link[base:round]{base::round()}}.}
 
 \item{cv_col}{Coefficient of variation column name. Defaults to "cv".}
 

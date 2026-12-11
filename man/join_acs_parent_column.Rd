@@ -21,7 +21,7 @@ labelled using \code{\link[=label_acs_metadata]{label_acs_metadata()}}.}
 \item{column_id_col, column_title_col, parent_id_col}{Column ID, column title,
 and parent column ID.}
 
-\item{suffix}{Suffix passed to \code{\link[dplyr:mutate-joins]{dplyr::left_join()}}, Default: \code{c("", "_parent")}}
+\item{suffix}{Suffix passed to \code{\link[dplyr:left_join]{dplyr::left_join()}}, Default: \code{c("", "_parent")}}
 
 \item{na_matches}{Should two \code{NA} or two \code{NaN} values match?
 \itemize{

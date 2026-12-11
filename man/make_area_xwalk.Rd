@@ -318,5 +318,5 @@ other measures from aggregated census data).
 \url{https://github.com/datadesk/census-data-aggregator}
 }
 \seealso{
-\code{\link[tidycensus:interpolate_pw]{tidycensus::interpolate_pw()}}, \code{\link[areal:aw_interpolate]{areal::aw_interpolate()}}
+\code{\link[tidycensus:interpolate_pw]{tidycensus::interpolate_pw()}}, \code{areal::aw_interpolate()}
 }

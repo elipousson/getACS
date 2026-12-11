@@ -28,7 +28,7 @@ be state name or state abbreviation.}
 subset for, or a vector of FIPS codes if you desire multiple counties.
 Can also be a county name or vector of names.}
 
-\item{year}{the data year; defaults to 2024}
+\item{year}{the data year; defaults to 2025}
 
 \item{area}{A sf object. Required if \code{type} is  "block-to-area-join or
 "block-to-area-intersection".}
@@ -36,7 +36,7 @@ Can also be a county name or vector of names.}
 \item{type}{One of three types of \code{"block-to-tract"}, \code{"block-to-area-join"}, or \code{"block-to-area-intersection"}}
 
 \item{by}{Specification of join variables in the format of c("block column
-name for tract" = "tract column name"). Passed to \code{\link[dplyr:mutate-joins]{dplyr::left_join()}}.}
+name for tract" = "tract column name"). Passed to \code{\link[dplyr:left_join]{dplyr::left_join()}}.}
 
 \item{suffix}{Suffixes added to the output to disambiguate column names from
 the block and tract data. Unused for 2020 data.}
@@ -53,11 +53,8 @@ see also \link[dplyr:mutate-joins]{left_join}}
 \item{keep_zipped_shapefile}{Passed to \code{\link[tigris:blocks]{tigris::blocks()}} and
 \code{\link[tigris:tracts]{tigris::tracts()}} to keep and re-use the zipped shapefile.}
 
-\item{...}{
-  Arguments passed on to \code{\link[tigris:blocks]{tigris::blocks}}
-  \describe{
-    \item{\code{}}{}
-  }}
+\item{...}{Additional parameters passed to \code{\link[tigris:blocks]{tigris::blocks()}} and
+\code{\link[tigris:tracts]{tigris::tracts()}}.}
 }
 \description{
 \code{\link[=make_block_xwalk]{make_block_xwalk()}} joined U.S. Census blocks data from \code{\link[tigris:blocks]{tigris::blocks()}}

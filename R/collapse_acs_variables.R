@@ -72,7 +72,7 @@
 #' }
 #' }
 #' @seealso
-#'  [forcats::fct_collapse()], [camiller::add_grps()]
+#'  [forcats::fct_collapse()], `camiller::add_grps()`
 #' @rdname collapse_acs_variables
 #' @inheritParams dplyr::group_by
 #' @param reliability If `TRUE`, use [assign_acs_reliability()] to assign a

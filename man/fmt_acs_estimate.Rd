@@ -93,10 +93,10 @@ Using cols_label_ext
 \code{\link[=fmt_acs_estimate]{fmt_acs_estimate()}} and \code{\link[=fmt_acs_percent]{fmt_acs_percent()}}.
 }
 \seealso{
-Other gt table: 
-\code{\link{gt_acs}()},
-\code{\link{gt_acs_compare}()},
-\code{\link{tab_acs_source_note}()}
+Other gt table:
+\code{\link[=gt_acs]{gt_acs()}},
+\code{\link[=gt_acs_compare]{gt_acs_compare()}},
+\code{\link[=tab_acs_source_note]{tab_acs_source_note()}}
 }
 \concept{gt table}
 \keyword{gt}

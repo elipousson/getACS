@@ -83,5 +83,5 @@ is a variation that, by default, calculates the percentage values based on
 the \code{"parent_column_id"} instead of the \code{"denomination_column_id"}.
 }
 \seealso{
-\code{\link[tidycensus:moe_prop]{tidycensus::moe_prop()}}, \code{\link[camiller:calc_shares]{camiller::calc_shares()}}
+\code{\link[tidycensus:moe_prop]{tidycensus::moe_prop()}}, \code{camiller::calc_shares()}
 }

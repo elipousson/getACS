@@ -294,7 +294,7 @@ make_areas_disjoint <- function(geometry) {
 #' Summarise the share of each tract's weight in each area
 #'
 #' @param area_blocks,denominator_blocks Data frames from
-#'   [assign_blocks_to_areas()].
+#'   `assign_blocks_to_areas()`.
 #' @noRd
 summarise_area_weight <- function(
   area_blocks,

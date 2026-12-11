@@ -16,7 +16,6 @@
 #' @param suffix Suffixes added to the output to disambiguate column names from
 #'   the block and tract data. Unused for 2020 data.
 #' @param type One of three types of `"block-to-tract"`, `"block-to-area-join"`, or `"block-to-area-intersection"`
-#' @inheritDotParams tigris::blocks
 #' @param keep_zipped_shapefile Passed to [tigris::blocks()] and
 #'   [tigris::tracts()] to keep and re-use the zipped shapefile.
 #' @param crs Coordinate reference system to return.
@@ -227,7 +226,7 @@ make_block_xwalk <- function(
 #' @param ... Passed to [make_block_xwalk()].
 #' @inheritParams rlang::args_error_context
 #' @returns A tibble or a sf object.
-#' @seealso [tidycensus::interpolate_pw()], [areal::aw_interpolate()]
+#' @seealso [tidycensus::interpolate_pw()], `areal::aw_interpolate()`
 #' @export
 #' @importFrom dplyr select filter group_by summarise across mutate ungroup
 #'   left_join

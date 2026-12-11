@@ -71,6 +71,24 @@ list columns of unique values. If the data has percent columns
 calculated again from the collapsed estimates. To group by additional
 variables, passed a grouped data frame to data and set \code{.add = TRUE}.
 }
+\section{Margins of error}{
+
+
+Margins of error of collapsed estimates are calculated as the square root of
+the sum of the squared margins of error of the component estimates (formula 1
+in Chapter 8 of the ACS General Handbook, U.S. Census Bureau 2020), with only
+the largest margin of error counted once among zero estimates (see
+\code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}). This assumes the component estimates are
+independent.
+
+Percent margins of error use the handbook's formula for proportions (formula
+6), with the collapsed estimate as the numerator and the denominator from the
+denominator columns. If the value under the square root is negative the ratio
+formula (formula 7) is used instead. The percent is \code{NA} if the variables in
+a group do not all have the same denominator, or if the denominator is
+missing or zero.
+}
+
 \examples{
 \dontrun{
 if (interactive()) {
@@ -94,23 +112,6 @@ if (interactive()) {
 }
 }
 }
-\section{Margins of error}{
-
-Margins of error of collapsed estimates are calculated as the square root of
-the sum of the squared margins of error of the component estimates (formula 1
-in Chapter 8 of the ACS General Handbook, U.S. Census Bureau 2020), with only
-the largest margin of error counted once among zero estimates (see
-\code{\link[tidycensus:moe_sum]{tidycensus::moe_sum()}}). This assumes the component estimates are
-independent.
-
-Percent margins of error use the handbook's formula for proportions (formula
-6), with the collapsed estimate as the numerator and the denominator from the
-denominator columns. If the value under the square root is negative the ratio
-formula (formula 7) is used instead. The percent is \code{NA} if the variables in
-a group do not all have the same denominator, or if the denominator is
-missing or zero.
-}
-
 \references{
 U.S. Census Bureau (2020). \emph{Understanding and Using American Community
 Survey Data: What All Data Users Need to Know}. Chapter 8, "Calculating
@@ -121,7 +122,6 @@ U.S. Census Bureau (2019). \emph{Worked Examples for Approximating Standard
 Errors Using American Community Survey Data}.
 \url{https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf}
 }
-
 \seealso{
-\code{\link[forcats:fct_collapse]{forcats::fct_collapse()}}, \code{\link[camiller:add_grps]{camiller::add_grps()}}
+\code{\link[forcats:fct_collapse]{forcats::fct_collapse()}}, \code{camiller::add_grps()}
 }

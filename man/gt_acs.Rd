@@ -170,10 +170,10 @@ if (interactive()) {
 }
 }
 \seealso{
-Other gt table: 
-\code{\link{fmt_acs_estimate}()},
-\code{\link{gt_acs_compare}()},
-\code{\link{tab_acs_source_note}()}
+Other gt table:
+\code{\link[=fmt_acs_estimate]{fmt_acs_estimate()}},
+\code{\link[=gt_acs_compare]{gt_acs_compare()}},
+\code{\link[=tab_acs_source_note]{tab_acs_source_note()}}
 }
 \concept{gt table}
 \keyword{gt}

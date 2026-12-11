@@ -330,7 +330,7 @@ set_aside_variable_metadata <- function(
 #' Join columns set aside by `set_aside_variable_metadata()` back to the data
 #'
 #' @param data Data with `variable_col` and `year_col` columns.
-#' @param lookup The `lookup` from [set_aside_variable_metadata()].
+#' @param lookup The `lookup` from `set_aside_variable_metadata()`.
 #' @param original_names Column names of the data before columns were set aside.
 #'   Columns added since then are placed after `value_col`.
 #' @inheritParams join_acs_change

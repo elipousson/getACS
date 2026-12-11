@@ -37,7 +37,7 @@ dissolve_area_by_name <- function(area, name_col = "NAME") {
 #' Measure overlap between the features of a single geography
 #'
 #' Features with the same name are dissolved first (see
-#' [dissolve_area_by_name()]). The remaining features are intersected and the
+#' `dissolve_area_by_name()`). The remaining features are intersected and the
 #' share of the total area covered by more than one feature is reported. The
 #' share is not rounded so it can be compared to a tolerance.
 #'
@@ -96,7 +96,7 @@ measure_area_overlap <- function(area, name_col = "NAME") {
 #' @param overlap_tolerance Share of the total area (0 to 1) that may be covered
 #'   by more than one area before `overlap` applies. Smaller overlaps are
 #'   treated as boundary slivers.
-#' @returns Invisibly, the result of [measure_area_overlap()].
+#' @returns Invisibly, the result of `measure_area_overlap()`.
 #' @noRd
 check_area_overlap <- function(
   area,
