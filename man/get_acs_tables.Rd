@@ -9,7 +9,7 @@
 get_acs_tables(
   geography,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   survey = "acs5",
   variables = NULL,
@@ -30,7 +30,7 @@ get_acs_geographies(
   geography = c("county", "state"),
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   state = NULL,
   county = NULL,
@@ -47,7 +47,7 @@ get_acs_geography(
   geography,
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   state = NULL,
   county = NULL,
@@ -71,8 +71,9 @@ returned data frame as new columns.}
 
 \item{table}{A character vector of tables.}
 
-\item{cache_table}{Deprecated and ignored. Table requests now use Census API
-groups and do not write to a local cache.}
+\item{cache_table}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus
+(>= 2.0.0) requests tables with Census API groups and no longer caches
+table variables.}
 
 \item{year}{The year, or endyear, of the ACS sample. 5-year ACS data is
 available from 2009 through 2023; 1-year ACS data is available from 2005
@@ -170,9 +171,9 @@ county or state columns to the returned data frame.}
 \item{check_table}{If \code{TRUE} (default) and \code{table} is supplied without
 \code{variables}, check each table against the variable metadata for \code{year}
 and \code{survey} from \code{\link[tidycensus:load_variables]{tidycensus::load_variables()}} before downloading. The
-table IDs for each year are cached in the getACS user cache directory. Tables that are missing for the year
-are skipped with a warning; if none are left, an empty tibble is returned
-with a warning. If the metadata can't be loaded, the tables are
+table IDs for each year are cached in the getACS user cache directory.
+Tables that are missing for the year are skipped with a warning; if none
+are left, an empty tibble is returned with a warning. If the metadata can't be loaded, the tables are
 downloaded without checking. Set to \code{FALSE} to skip the check.}
 
 \item{quiet}{If \code{FALSE} (default), leave \code{cli.default_handler} option
@@ -204,10 +205,6 @@ frame or downloading data for multiple geographies. Note that while the
 Census API does not have a specific rate or request limit when using a Census
 API key, using these functions with a large number of tables or geographies
 may result in errors or failed requests.
-
-CRAN policies require that tidycensus avoid caching by default, however, this
-package sets \code{cache_table = TRUE} by default to avoid unecessary load on the
-Census API.
 }
 \examples{
 \dontrun{

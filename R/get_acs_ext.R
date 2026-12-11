@@ -72,6 +72,28 @@ vec_tidycensus <- function(..., .fn, .size = NULL, .call = caller_env()) {
 #' Helper function for get_acs_tables
 #'
 #' @noRd
+#' Warn that `cache_table` is deprecated
+#'
+#' tidycensus (>= 2.0.0) ignores `cache_table` and warns when it is `TRUE`, so
+#' getACS no longer passes it on.
+#'
+#' @param fn Name of the function the user called.
+#' @noRd
+deprecate_cache_table <- function(
+  fn,
+  env = caller_env(),
+  user_env = caller_env(2)
+) {
+  lifecycle::deprecate_warn(
+    when = "0.1.1.9004",
+    what = paste0(fn, "(cache_table)"),
+    details = "tidycensus (>= 2.0.0) requests tables with Census API groups
+      and no longer caches table variables.",
+    env = env,
+    user_env = user_env
+  )
+}
+
 #' Dataset for each table in [tidycensus::load_variables()]
 #'
 #' Subject, data profile, and comparison profile tables are in separate
@@ -195,11 +217,10 @@ get_acs_table_alert <- function(...) {
 #' API key, using these functions with a large number of tables or geographies
 #' may result in errors or failed requests.
 #'
-#' CRAN policies require that tidycensus avoid caching by default, however, this
-#' package sets `cache_table = TRUE` by default to avoid unecessary load on the
-#' Census API.
-#'
 #' @param table A character vector of tables.
+#' @param cache_table `r lifecycle::badge("deprecated")` Ignored. tidycensus
+#'   (>= 2.0.0) requests tables with Census API groups and no longer caches
+#'   table variables.
 #' @inheritParams tidycensus::get_acs
 #' @inheritDotParams tidycensus::get_acs
 #' @param crs Coordinate reference system to use for returned sf tibble when
@@ -211,9 +232,9 @@ get_acs_table_alert <- function(...) {
 #' @param check_table If `TRUE` (default) and `table` is supplied without
 #'   `variables`, check each table against the variable metadata for `year`
 #'   and `survey` from [tidycensus::load_variables()] before downloading. The
-#'   table IDs for each year are cached in the getACS user cache directory. Tables that are missing for the year
-#'   are skipped with a warning; if none are left, an empty tibble is returned
-#'   with a warning. If the metadata can't be loaded, the tables are
+#'   table IDs for each year are cached in the getACS user cache directory.
+#'   Tables that are missing for the year are skipped with a warning; if none
+#'   are left, an empty tibble is returned with a warning. If the metadata can't be loaded, the tables are
 #'   downloaded without checking. Set to `FALSE` to skip the check.
 #' @inheritParams label_acs_metadata
 #' @inheritParams cli_quiet
@@ -242,7 +263,7 @@ get_acs_table_alert <- function(...) {
 get_acs_tables <- function(
   geography,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   survey = "acs5",
   variables = NULL,
@@ -258,6 +279,10 @@ get_acs_tables <- function(
   quiet = FALSE,
   call = caller_env()
 ) {
+  if (lifecycle::is_present(cache_table)) {
+    deprecate_cache_table("get_acs_tables")
+  }
+
   cli_quiet(quiet)
   check_bool(check_table, call = call)
 
@@ -321,7 +346,6 @@ get_acs_tables <- function(
   acs_list <- vec_get_acs(
     geography = geography,
     table = table,
-    cache_table = cache_table,
     year = year,
     survey = survey,
     variables = variables,
@@ -409,7 +433,7 @@ get_acs_geographies <- function(
   geography = c("county", "state"),
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   state = NULL,
   county = NULL,
@@ -421,6 +445,10 @@ get_acs_geographies <- function(
   geoid_col = "GEOID",
   quiet = FALSE
 ) {
+  if (lifecycle::is_present(cache_table)) {
+    deprecate_cache_table("get_acs_geographies")
+  }
+
   cli_quiet(quiet)
 
   survey_label <- acs_survey_label(
@@ -442,7 +470,6 @@ get_acs_geographies <- function(
         geography = geography[[i]],
         variables = variables,
         table = table,
-        cache_table = cache_table,
         year = year,
         state = state,
         county = county,
@@ -475,7 +502,7 @@ get_acs_geography <- function(
   geography,
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   state = NULL,
   county = NULL,
@@ -487,6 +514,10 @@ get_acs_geography <- function(
   geoid_col = "GEOID",
   call = caller_env()
 ) {
+  if (lifecycle::is_present(cache_table)) {
+    deprecate_cache_table("get_acs_geography")
+  }
+
   params <- get_geography_params(
     geography,
     year = year,
@@ -499,7 +530,6 @@ get_acs_geography <- function(
     get_acs_tables,
     variables = variables,
     table = table,
-    cache_table = cache_table,
     year = year,
     !!!params,
     survey = survey,

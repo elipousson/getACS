@@ -8,7 +8,7 @@ get_decennial_ts(
   geography,
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2020,
   sumfile = NULL,
   state = NULL,
@@ -28,15 +28,13 @@ is a temporary requirement to address the mismatch between the available
 data for 2000 and 2010 relative to 2020.
 Default: \code{NULL}}
 
-\item{table}{The Census table for which you would like to request all variables. Uses
-lookup tables to identify the variables; performs faster when variable
-table already exists through \code{load_variables(cache = TRUE)}.
-Only one table may be requested per call.}
+\item{table}{The Census table for which you would like to request all variables.
+Uses Census API groups where supported. Only one table may be
+requested per call.}
 
-\item{cache_table}{Whether or not to cache table names for faster future access.
-Defaults to FALSE; if TRUE, only needs to be called once per
-dataset.  If variables dataset is already cached via the
-\code{load_variables} function, this can be bypassed.}
+\item{cache_table}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus
+(>= 2.0.0) requests tables with Census API groups and no longer caches
+table variables.}
 
 \item{year}{If year is length 1, it is treated as the max year and decennial
 Census years back to 2000, are added to the vector of requested years.
@@ -71,7 +69,9 @@ enumeration unit-variable combination, or "wide" in which each
 row represents an enumeration unit and the variables are in the
 columns.}
     \item{\code{keep_geo_vars}}{if TRUE, keeps all the variables from the Census
-shapefile obtained by tigris.  Defaults to FALSE.}
+shapefile obtained by tigris.  Defaults to FALSE.  As the shapefile has its own \code{NAME} column, the
+shapefile's name is returned as \code{NAME.x} and the Census name for each geography
+(the \code{NAME} column when \code{keep_geo_vars = FALSE}) as \code{NAME.y}.}
     \item{\code{shift_geo}}{(deprecated) if TRUE, returns geometry with Alaska and Hawaii
 shifted for thematic mapping of the entire US.
 Geometry was originally obtained from the albersusa R package.  As of May 2021,
@@ -84,6 +84,26 @@ Obtain one at \url{https://api.census.gov/data/key_signup.html}}
 in debugging and determining if error messages returned are
 due to tidycensus or the Census API. Copy to the API call into
 a browser and see what is returned by the API directly. Defaults to FALSE.}
+    \item{\code{drop_empty}}{if TRUE and \code{geometry = TRUE}, drops rows with empty geometries.
+These are typically water-only areas, such as offshore block groups,
+that are not in the cartographic boundary files used by default; use
+\code{cb = FALSE} to return TIGER/Line geometries for these areas instead.
+Defaults to FALSE.}
+    \item{\code{cb}}{if TRUE (the default), uses the Census Bureau's cartographic boundary files
+for feature geometry when \code{geometry = TRUE}. These are generalized and clipped to
+the shoreline. If FALSE, uses the more detailed TIGER/Line files, which include water
+area. Note that tigris functions default to \code{cb = FALSE}. TIGER/Line files are
+always used for 2011 and 2012, when cartographic boundary files are not available.}
+    \item{\code{labels}}{Name variables from their labels instead of their IDs.
+\code{FALSE} (the default) uses variable IDs. \code{TRUE} uses cleaned labels
+(e.g. \code{total_male_under_5_years}), in the \code{variable} column of tidy
+output or the column names of wide output; variables whose labels are identical
+get their concept added (e.g. \code{total_male_under_5_years_white_alone}).
+\code{"concept"} always adds the concept to the name. \code{"attributes"} keeps
+the IDs and attaches the cleaned label (e.g. "Total > Male > Under 5 years") and
+concept to each column of wide output as \code{label} and \code{concept}
+attributes; it has no effect on tidy output. Variables you name yourself in
+\code{variables} keep your names.}
   }}
 }
 \value{

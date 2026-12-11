@@ -25,7 +25,7 @@ get_acs_ts <- function(
   geography,
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   state = NULL,
   county = NULL,
@@ -33,6 +33,10 @@ get_acs_ts <- function(
   ...,
   quiet = FALSE
 ) {
+  if (lifecycle::is_present(cache_table)) {
+    deprecate_cache_table("get_acs_ts")
+  }
+
   cli_quiet(quiet)
 
   years <- year
@@ -51,7 +55,6 @@ get_acs_ts <- function(
               geography = geography,
               variables = variables,
               table = table,
-              cache_table = cache_table,
               year = years[[i]],
               state = state,
               county = county,

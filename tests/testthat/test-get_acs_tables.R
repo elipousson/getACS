@@ -218,3 +218,39 @@ test_that("check_table = FALSE skips the check", {
   expect_equal(requested$table, "B99999")
   expect_length(requested$datasets, 0)
 })
+
+test_that("cache_table is deprecated and not passed to tidycensus", {
+  requested <- local_table_mocks()
+  passed <- new.env()
+
+  local_mocked_bindings(
+    get_acs = function(geography, table = NULL, ...) {
+      passed$args <- c(passed$args, names(list(...)))
+      tibble::tibble(
+        GEOID = "24510",
+        NAME = "Baltimore city, Maryland",
+        variable = paste0(table, "_001"),
+        estimate = 1,
+        moe = 1
+      )
+    },
+    .package = "tidycensus"
+  )
+
+  lifecycle::expect_deprecated(get_tables(table = "B01003", cache_table = TRUE))
+  lifecycle::expect_deprecated(
+    get_acs_geographies(
+      geography = "county",
+      table = "B01003",
+      year = 2022,
+      cache_table = TRUE,
+      label = FALSE,
+      quiet = TRUE
+    )
+  )
+
+  expect_false("cache_table" %in% passed$args)
+
+  # No warning without cache_table
+  expect_no_warning(get_tables(table = "B01003"))
+})

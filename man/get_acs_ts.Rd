@@ -8,7 +8,7 @@ get_acs_ts(
   geography,
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2022,
   state = NULL,
   county = NULL,
@@ -32,10 +32,9 @@ associated with the variable.}
 
 \item{table}{A character vector of tables.}
 
-\item{cache_table}{Whether or not to cache table names for faster future
-access. Defaults to FALSE; if TRUE, only needs to be called once per
-dataset.  If variables dataset is already cached via the
-\code{load_variables} function, this can be bypassed.}
+\item{cache_table}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus
+(>= 2.0.0) requests tables with Census API groups and no longer caches
+table variables.}
 
 \item{year}{A numeric vector of years. If length 1, the function uses
 \code{\link[=acs_survey_ts]{acs_survey_ts()}} to get data for all comparable survey years back to the

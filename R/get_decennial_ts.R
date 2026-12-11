@@ -141,6 +141,9 @@ load_decennial_vars <- function(
 #'   Default: 2020
 #' @param label If `TRUE` (default), use [label_decennial_data()] to add
 #'   formatted label columns to the decennial Census data frame.
+#' @param cache_table `r lifecycle::badge("deprecated")` Ignored. tidycensus
+#'   (>= 2.0.0) requests tables with Census API groups and no longer caches
+#'   table variables.
 #' @inheritParams tidycensus::get_decennial
 #' @inheritDotParams tidycensus::get_decennial
 #' @returns A data frame with decennial Census data.
@@ -167,7 +170,7 @@ get_decennial_ts <- function(
   geography,
   variables = NULL,
   table = NULL,
-  cache_table = TRUE,
+  cache_table = deprecated(),
   year = 2020,
   sumfile = NULL,
   state = NULL,
@@ -177,6 +180,10 @@ get_decennial_ts <- function(
   label = TRUE,
   ...
 ) {
+  if (lifecycle::is_present(cache_table)) {
+    deprecate_cache_table("get_decennial_ts")
+  }
+
   params <- get_geography_params(
     geography,
     year = year,
@@ -216,7 +223,6 @@ get_decennial_ts <- function(
     !!!params,
     variables = variables,
     table = table,
-    cache_table = cache_table,
     sumfile = sumfile,
     geometry = geometry,
     summary_var = summary_var,
