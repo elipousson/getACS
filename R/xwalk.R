@@ -575,6 +575,16 @@ erase_input_sf <- function(
 #' should be based on household counts when aggregating a household-level
 #' variable and population counts when aggregating a individual-level variable.
 #'
+#' @section Percentages:
+#'
+#' With `perc = TRUE`, percentages and their margins of error are calculated
+#' with [join_acs_percent()] from the unrounded weighted sums, before the
+#' estimates are rounded to `digits`. Where the denominator rounds to 0 (an
+#' area with only a tiny share of a tract, such as a park or an industrial
+#' area), the percentage and its margin of error are `NA`: a percentage of a
+#' fraction of a person can't be checked against the rounded estimates and is
+#' not meaningful.
+#'
 #' @section Margins of error:
 #'
 #' Aggregated estimates are weighted sums of the tract estimates. Margins of
@@ -585,20 +595,42 @@ erase_input_sf <- function(
 #' once (see [tidycensus::moe_sum()]). Tract estimates with a zero or missing
 #' weight do not contribute.
 #'
-#' By default (`scale_moe = TRUE`) the margin of error of each tract is first
-#' multiplied by the tract's weight (the share of the tract assigned to the
-#' area). This follows from the standard error of a constant multiple of an
-#' estimate being the constant times the standard error. It is also the
-#' approach used by other tools that apportion tract data, but the ACS handbook
-#' and worked examples do not address tracts that are only partly within an
-#' area. Set `scale_moe = FALSE` to use each tract's full margin of error, which
-#' gives larger margins of error when areas include small shares of many
-#' tracts. The weights themselves are treated as fixed, so uncertainty in how
-#' much of a tract's population lies within the area is not included.
+#' `moe_scale` sets what each tract's margin of error is multiplied by before
+#' they are combined. The ACS handbook and worked examples do not address
+#' tracts that are only partly within an area, so none of the options is a
+#' Census Bureau method:
 #'
-#' Scaling the margin of error of each tract by its weight follows the
-#' approach for split tracts in the Civic Data Atlas methods and in the
-#' catchmentACS package (see references).
+#' - `"weight"` (default): the tract's weight (the share of the tract assigned
+#'   to the area). The standard error of a constant multiple of an estimate is
+#'   the constant times the standard error, so this is the sampling error of
+#'   the weighted estimate. It is the approach for split tracts in the Civic
+#'   Data Atlas methods and the catchmentACS package (see references). It
+#'   treats the weights as exact, so it leaves out allocation error: the
+#'   difference between a share of the tract estimate and the true value for
+#'   the part of the tract in the area (the area's population is not a random
+#'   share of the tract's). For small shares of tracts this understates the
+#'   error.
+#' - `"sqrt_weight"`: the square root of the weight. For a direct estimate from
+#'   the share of the sample in part of a tract, the variance is about the
+#'   share times the tract's variance (domain estimation), so the margin of
+#'   error is about the square root of the share times the tract's. Used here
+#'   as an empirical approximation of sampling plus allocation error, checked
+#'   against block groups interpolated from tracts in Baltimore City,
+#'   Philadelphia, and Richmond, Virginia (7 tables, 2015 and 2024 5-year
+#'   estimates). The margin of error implied by the difference from the
+#'   published block group estimates was 1.1 to 2.5 times the `"weight"`
+#'   margin of error, rising as the block group's share of the tract falls.
+#'   The `"sqrt_weight"` margin of error, 1 to 2.5 times, was within about 20%
+#'   of it for every range of shares in all three places, sometimes above and
+#'   sometimes below (below in every range in Baltimore). This was checked for single parts of tracts: for areas made of
+#'   parts of several tracts, allocation errors partly cancel and it is likely
+#'   conservative.
+#' - `"none"`: each tract's full margin of error, as if the whole tract were in
+#'   the area. Conservative: in the same check it was about 6 times the
+#'   `"weight"` margin of error for block groups with less than 20% of a
+#'   tract, 2.4 to 3 times the implied margin of error.
+#'
+#' For tracts entirely within an area (weight 1) all three are the same.
 #'
 #' With `extensive = FALSE` (weighted means, e.g. of tract medians) the margin
 #' of error is dropped. A weighted mean of medians is not a median of the
@@ -656,11 +688,11 @@ erase_input_sf <- function(
 #' @param universe_weights Data frame with the `universe` of each table and the
 #'   `weight` to use for it. Only used if `weight_col` is named. Defaults to
 #'   [acs_universe_weights()].
-#' @param scale_moe If `TRUE` (default) and `extensive = TRUE`, multiply each
-#'   tract's margin of error by its weight (`weight_col`) before combining
-#'   margins of error. If `FALSE`, use each tract's full margin of error. See
-#'   the "Margins of error" section. `weight_col` must be a share between 0
-#'   and 1.
+#' @param moe_scale What to multiply each tract's margin of error by before
+#'   combining margins of error with `extensive = TRUE`: `"weight"` (default),
+#'   the tract's weight (`weight_col`); `"sqrt_weight"`, the square root of the
+#'   weight; or `"none"`, to use each tract's full margin of error. See the
+#'   "Margins of error" section. `weight_col` must be a share between 0 and 1.
 #' @rdname make_area_xwalk
 #' @inheritParams label_acs_metadata
 #' @export
@@ -681,12 +713,13 @@ use_area_xwalk <- function(
   digits = 0,
   perc = TRUE,
   extensive = TRUE,
-  scale_moe = TRUE,
+  moe_scale = c("weight", "sqrt_weight", "none"),
   reliability = FALSE,
   moe_level = 90,
   universe_weights = acs_universe_weights(),
   call = caller_env()
 ) {
+  moe_scale <- arg_match(moe_scale, error_call = call)
   check_data_frame(data, call = call)
   check_character(weight_col, call = call)
 
@@ -728,7 +761,7 @@ use_area_xwalk <- function(
         digits = digits,
         perc = perc,
         extensive = extensive_rows[[1]],
-        scale_moe = scale_moe,
+        moe_scale = moe_scale,
         reliability = reliability,
         moe_level = moe_level,
         call = call
@@ -772,7 +805,7 @@ use_area_xwalk <- function(
         # Percentages are only for extensive variables
         perc = perc && extensive_i,
         extensive = extensive_i,
-        scale_moe = scale_moe,
+        moe_scale = moe_scale,
         reliability = reliability && extensive_i,
         moe_level = moe_level,
         call = call
@@ -1018,12 +1051,12 @@ use_area_xwalk_one <- function(
   digits = 0,
   perc = TRUE,
   extensive = TRUE,
-  scale_moe = TRUE,
+  moe_scale = c("weight", "sqrt_weight", "none"),
   reliability = FALSE,
   moe_level = 90,
   call = caller_env()
 ) {
-  check_bool(scale_moe, call = call)
+  moe_scale <- arg_match(moe_scale, error_call = call)
   check_data_frame(area_xwalk, call = call)
   check_data_frame(data, call = call)
   check_has_name(area_xwalk, c(geoid_col, weight_col), call = call)
@@ -1080,7 +1113,7 @@ use_area_xwalk_one <- function(
       moe_col = moe_col,
       name_col = name_col,
       digits = NULL,
-      scale_moe = scale_moe
+      moe_scale = moe_scale
     )
   } else if (is_false(extensive)) {
     area_data <- summarise_weighted_mean(
@@ -1113,6 +1146,12 @@ use_area_xwalk_one <- function(
 
   if (perc && all(has_name(area_data, c(name_col, "denominator_column_id")))) {
     area_data <- join_acs_percent(area_data, geoid_col = name_col)
+    area_data <- drop_zero_denominator_perc(
+      area_data,
+      value_col = value_col,
+      moe_col = moe_col,
+      digits = digits
+    )
   }
 
   if (reliability) {
@@ -1225,6 +1264,46 @@ make_area_groups <- function(area_name, variable) {
   )
 }
 
+#' Drop percents where the rounded denominator is zero
+#'
+#' Percents are calculated from unrounded weighted sums. An area with a tiny
+#' weight from a tract (for example a sliver of a tract in a park) can have a
+#' denominator of a fraction of a person, which gives a percent such as 0.2 /
+#' 0.2 = 100% next to an estimate and denominator that both round to 0. Those
+#' percents and their margins of error are set to `NA`, as
+#' [join_acs_percent()] gives for a zero denominator.
+#'
+#' @param digits Digits the estimates are rounded to. If `NULL`, only
+#'   denominators that are exactly zero are dropped.
+#' @noRd
+drop_zero_denominator_perc <- function(
+  data,
+  value_col = "estimate",
+  moe_col = "moe",
+  digits = NULL,
+  denominator_prefix = "denominator_"
+) {
+  perc_cols <- intersect(
+    acs_perc_cols(value_col = value_col, moe_col = moe_col),
+    names(data)
+  )
+  denominator_col <- paste0(denominator_prefix, value_col)
+
+  if (length(perc_cols) == 0 || !has_name(data, denominator_col)) {
+    return(data)
+  }
+
+  denominator <- round_if(data[[denominator_col]], digits = digits)
+  is_zero <- !is.na(denominator) & denominator == 0
+
+  data[perc_cols] <- lapply(data[perc_cols], function(x) {
+    x[is_zero] <- NA_real_
+    x
+  })
+
+  data
+}
+
 #' Round unless `digits` is `NULL`
 #' @noRd
 round_if <- function(x, digits = NULL) {
@@ -1244,8 +1323,9 @@ round_if <- function(x, digits = NULL) {
 #' Margins of error follow [tidycensus::moe_sum()]: margins of error of nonzero
 #' weighted estimates are squared and summed; among zero estimates only the
 #' largest margin of error counts, once, and it is dropped if all of them are
-#' missing. Rows with a zero or missing weight do not contribute. If
-#' `scale_moe = TRUE` each margin of error is first multiplied by its weight.
+#' missing. Rows with a zero or missing weight do not contribute. Each margin
+#' of error is first multiplied by its weight (`moe_scale = "weight"`), the
+#' square root of its weight (`"sqrt_weight"`), or not at all (`"none"`).
 #'
 #' @param digits Digits to round the estimate and margin of error to. Use
 #'   `NULL` to skip rounding, for example to calculate percentages from
@@ -1261,8 +1341,9 @@ summarise_weighted_sum <- function(
   value_col = "estimate",
   moe_col = "moe",
   digits = 2,
-  scale_moe = TRUE
+  moe_scale = c("weight", "sqrt_weight", "none")
 ) {
+  moe_scale <- arg_match(moe_scale)
   estimate <- data[[value_col]]
   weight <- data[[weight_col]]
   weighted_estimate <- estimate * weight
@@ -1290,9 +1371,15 @@ summarise_weighted_sum <- function(
   # - Worked Examples for Approximating Standard Errors, "Sums and
   #   Differences of Direct Standard Errors":
   #   https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf
-  if (scale_moe) {
-    moe <- moe * weight
-  }
+  # "sqrt_weight" is an approximation that includes allocation error, checked
+  # against published block group estimates in Baltimore City, Philadelphia,
+  # and Richmond; see the "Margins of error" section of ?use_area_xwalk.
+  moe <- switch(
+    moe_scale,
+    weight = moe * weight,
+    sqrt_weight = moe * sqrt(weight),
+    none = moe
+  )
 
   moe[!has_weight] <- NA_real_
 
