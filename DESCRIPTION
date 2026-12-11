@@ -2,9 +2,11 @@ Type: Package
 Package: getACS
 Title: Help Wrangling American Community Survey Data from tidycensus
 Version: 0.1.1.9003
-Authors@R:
+Authors@R: c(
     person("Eli", "Pousson", , "eli.pousson@gmail.com", role = c("aut", "cre", "cph"),
-           comment = c(ORCID = "0000-0001-8280-1706"))
+           comment = c(ORCID = "0000-0001-8280-1706")),
+    person("Los Angeles Times Data Desk", role = c("ctb", "cph"),
+           comment = "Author of census-data-aggregator, the approach ported in approx_acs_median()"))
 Maintainer: Eli Pousson <eli.pousson@gmail.com>
 Description: A package with helper functions for working with Census data
     downloaded with the tidycensus package.
