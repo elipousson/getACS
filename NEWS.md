@@ -17,7 +17,8 @@
 * Document the margin of error methods and cite the ACS General Handbook and Worked Examples.
 * Require ggplot2 (>= 4.0.0). `geom_acs_errorbarh()` and `aes_errorbarh()` are deprecated; use `geom_acs_errorbar(orientation = "y")`. `geom_acs_errorbar()` now follows the ggplot2 orientation convention (`"y"` is horizontal, the default) and uses `geom_errorbar()` internally. (2026-12-09)
 * Error bars from `geom_acs_errorbar()`, `geom_acs_col()` and `aes_errorbar*()` are now limited to 0 (and 1 if `perc = TRUE`) by default. Use the new `limits` argument to change this. (2026-12-09)
-* Add `plot_acs_col()` function. (2026-12-09)
+* Add `plot_acs_col()` function. (2026-12-09) Bars and error bars always use the same column (`value_col`/`moe_col`, set `x` only to match), panels with more than one bar per category are dodged (and stacking them is an error), inputs are checked when the plot is created, the fill legend is kept when `fill` isn't `y`, the source caption uses the `table_id` and `year` columns of `data` (no more default year of 2022; `table = FALSE` for no caption), and plots get default alt text (2026-12-11).
+* `geom_acs_col()`: error bars now use a position matching the bars (`"dodge"` or `position_dodge()` dodges them too) and positions they can't match (such as `"fill"`) are an error. `x` defaults to `NULL` (the value column) and any other column is an error because the error bars would not match (2026-12-11).
 * `geom_acs_col()`: `orientation = "y"` (default) now draws horizontal bars as in ggplot2 (previously `"y"` drew vertical bars); arguments `errorbar_value` and `scale_value` are deprecated in favor of `errorbar` and `scale`; `errorbar_params` is merged with defaults; bars default to `color = NA, alpha = 0.85`. (2026-12-09)
 * Add `{tibble}` to Imports and add development version of `{tigris}` to Remotes (at least until [this PR](https://github.com/walkerke/tigris/pull/173) is merged).
 * Add `join_acs_percent_parent()` function.

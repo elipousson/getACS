@@ -446,8 +446,20 @@ aes_acs_col <- function(
 #' [geom_acs_errorbar]), scale (using [scale_x_acs] or [scale_y_acs]).
 #'
 #' @param mapping Aesthetic mapping. Recommend leaving this as `NULL`.
-#' @param x,y,fill String values with column names mapped to aesthetics.
+#' @param x Name of the value column. Defaults to `NULL`, which uses
+#'   `value_col` (or the percent value column if `perc = TRUE`), the same column
+#'   used for the error bars. Any other column is an error because the error
+#'   bars would not match the bars: set `value_col` and `moe_col` instead. (For
+#'   backward compatibility, `x = value_col` with `perc = TRUE` uses the percent
+#'   value column.) Ignored if `mapping` is supplied.
+#' @param y,fill String values with column names mapped to aesthetics.
 #'   Optional if `mapping` is supplied.
+#' @param position Position adjustment for the bars. The error bars use a
+#'   matching position: `"stack"` and `"identity"` use `"identity"` (error bars
+#'   are not stacked, so stack only one bar per category) and `"dodge"` (or a
+#'   [ggplot2::position_dodge()] object) uses [ggplot2::position_dodge()] with
+#'   the bar width. Other positions (such as `"fill"` or `"dodge2"`) are an
+#'   error unless `errorbar_params` sets `position`.
 #' @inheritParams geom_acs
 #' @inheritParams ggplot2::geom_col
 #' @inheritParams acs_perc_cols
@@ -463,8 +475,8 @@ aes_acs_col <- function(
 #'   (e.g. a ggplot2 layer) is returned as-is in place of the default error bar.
 #' @param errorbar_params Named list of parameters passed to
 #'   [geom_acs_errorbar()] if `errorbar = TRUE`. Merged with the defaults
-#'   `list(linewidth = 0.5, width = 0.35, position = "identity")` so you only
-#'   need to supply the values you want to change.
+#'   `list(linewidth = 0.5, width = 0.35)` and a `position` matching the bars
+#'   (see `position`) so you only need to supply the values you want to change.
 #' @param scale If `TRUE` (default), apply [scale_x_acs()] or [scale_y_acs()]
 #'   to the value axis. If `FALSE`, no scale is added. Any other value (e.g. a
 #'   ggplot2 scale) is returned as-is.
@@ -479,7 +491,7 @@ geom_acs_col <- function(
   data = NULL,
   position = "stack",
   ...,
-  x = "estimate",
+  x = NULL,
   y = "column_title",
   fill = y,
   value_col = "estimate",
@@ -517,12 +529,21 @@ geom_acs_col <- function(
   orientation <- .check_orientation(orientation)
   vertical <- identical(orientation, "x")
 
+  errorbar_params <- as.list(errorbar_params)
+
   if (is_true(errorbar)) {
+    if (!has_name(errorbar_params, "position")) {
+      errorbar_params[["position"]] <- .errorbar_position(
+        position,
+        width = list2(...)[["width"]] %||% 0.9
+      )
+    }
+
     errorbar <- exec(
       geom_acs_errorbar,
       !!!utils::modifyList(
-        list(linewidth = 0.5, width = 0.35, position = "identity"),
-        as.list(errorbar_params)
+        list(linewidth = 0.5, width = 0.35),
+        errorbar_params
       ),
       perc = perc,
       value_col = value_col,
@@ -556,9 +577,7 @@ geom_acs_col <- function(
     perc = perc
   )
 
-  if (perc && is_string(x) && x != cols[["value_col"]]) {
-    x <- cols[["value_col"]]
-  }
+  x <- .check_value_x(x, cols[["value_col"]], value_col, perc)
 
   if (is.null(mapping)) {
     if (vertical) {
@@ -587,5 +606,74 @@ geom_acs_col <- function(
     acs_geom,
     errorbar,
     scale
+  )
+}
+
+#' Match the error bar position to the bar position
+#'
+#' Error bars can't be stacked or filled like bars, so only positions where the
+#' error bar can line up with the bar are allowed.
+#' @noRd
+.errorbar_position <- function(position, width = 0.9, call = caller_env()) {
+  unsupported <- function(label) {
+    cli::cli_abort(
+      c(
+        "Can't match the error bars to bars with {.arg position} {label}.",
+        "i" = "Use {.val stack}, {.val identity}, or {.val dodge}, or set
+        {.code position} in {.arg errorbar_params}."
+      ),
+      call = call
+    )
+  }
+
+  if (is_string(position)) {
+    return(switch(
+      position,
+      identity = ,
+      stack = "identity",
+      dodge = ggplot2::position_dodge(width = width),
+      unsupported(paste0('"', position, '"'))
+    ))
+  }
+
+  if (inherits(position, "PositionDodge2") || inherits(position, "PositionFill")) {
+    unsupported(paste0("<", class(position)[[1]], ">"))
+  }
+
+  if (inherits(position, "PositionDodge")) {
+    return(ggplot2::ggproto(NULL, position, width = position$width %||% width))
+  }
+
+  if (inherits(position, c("PositionStack", "PositionIdentity"))) {
+    return("identity")
+  }
+
+  unsupported(paste0("<", class(position)[[1]], ">"))
+}
+
+#' Check that `x` is the column used for the error bars
+#' @noRd
+.check_value_x <- function(
+  x,
+  resolved_col,
+  value_col,
+  perc,
+  call = caller_env()
+) {
+  if (is.null(x) || identical(x, resolved_col)) {
+    return(resolved_col)
+  }
+
+  if (perc && identical(x, value_col)) {
+    return(resolved_col)
+  }
+
+  cli::cli_abort(
+    c(
+      "{.arg x} must be the column used for the error bars
+      ({.val {resolved_col}}), not {.val {x}}.",
+      "i" = "Set {.arg value_col} and {.arg moe_col} to plot other columns."
+    ),
+    call = call
   )
 }
