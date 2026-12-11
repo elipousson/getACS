@@ -124,10 +124,12 @@ check_area_overlap <- function(
       covered by more than one feature (tolerance:
       {signif(overlap_tolerance * 100, 2)}%).",
     "i" = "Largest overlap: {.val {result$largest_overlap}}.",
-    "i" = "Each block is assigned to one area so the estimates for the
-      overlapping areas will be too low.",
-    "i" = "Fix the geometry or set {.arg overlap_tolerance} higher
-      or {.code overlap = \"ignore\"} to proceed."
+    "i" = "Each block (or part of a block) is assigned to the first area
+      containing it, so the estimates for later overlapping areas will be too
+      low.",
+    "i" = "Fix the geometry, set {.arg overlap_tolerance} higher, use
+      {.code overlap = \"ignore\"} to proceed, or use
+      {.code overlap = \"all\"} to count shared blocks in every area."
   )
 
   if (overlap == "error") {

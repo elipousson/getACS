@@ -134,8 +134,9 @@ test_that("placement = 'surface' gives a block to the area containing its surfac
   expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 1)
 })
 
-test_that("placement = 'largest' is deprecated and works like 'surface'", {
-  areas <- make_rects(list(c(0, 2), c(2, 4)), c("a", "b"))
+test_that("placement = 'largest' is deprecated and works like 'split'", {
+  # Block 3 is 60% in a: "split" and "surface" differ here
+  areas <- make_rects(list(c(0, 2.6), c(2.6, 4)), c("a", "b"))
 
   lifecycle::expect_deprecated(
     old <- run_xwalk(
@@ -144,7 +145,7 @@ test_that("placement = 'largest' is deprecated and works like 'surface'", {
       placement = "largest"
     )
   )
-  expect_equal(old, run_xwalk(areas, coverage = FALSE, placement = "surface"))
+  expect_equal(old, run_xwalk(areas, coverage = FALSE, placement = "split"))
 })
 
 test_that("coverage = TRUE counts blocks outside every area in each tract share", {
@@ -282,6 +283,65 @@ test_that("overlap = 'ignore' never gives a block more than its full weight", {
   xwalk <- run_xwalk(areas, overlap = "ignore")
 
   expect_lte(sum(xwalk$HOUSING20), 4)
+})
+
+make_boxes <- function(boxes, nm) {
+  sf::st_sf(
+    NAME = nm,
+    geometry = sf::st_sfc(
+      lapply(boxes, \(v) rect(v[[1]], v[[2]], v[[3]], v[[4]])),
+      crs = 2804
+    )
+  )
+}
+
+test_that("overlap = 'ignore' gives the overlapping part of a split block to the first area", {
+  # Areas cover the bottom half of the blocks and overlap from 1 to 2, so
+  # block 2 is half inside both areas and half outside every area
+  areas <- make_boxes(list(c(0, 2, 0, 0.5), c(1, 3, 0, 0.5)), c("a", "b"))
+
+  xwalk <- run_xwalk(areas, overlap = "ignore", coverage = FALSE)
+
+  # Half of blocks 1 and 2 to a; half of block 3 to b; none of block 2 to b
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 1)
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 0.5)
+  # Total weight is the weight inside the areas (1.5), not counted twice
+  expect_equal(sum(xwalk$HOUSING20), 1.5)
+})
+
+test_that("overlap = 'ignore' gives the first area its part of a block inside a later area", {
+  # Block 2 (1 to 2) is inside b and half inside a, which comes first
+  areas <- make_rects(list(c(0, 1.5), c(1, 4)), c("a", "b"))
+
+  xwalk <- run_xwalk(areas, overlap = "ignore")
+
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "a"], 1.5)
+  expect_equal(xwalk$HOUSING20[xwalk$NAME == "b"], 2.5)
+})
+
+test_that("an area entirely inside an earlier area gets no blocks", {
+  areas <- make_rects(list(c(0, 4), c(1, 2)), c("a", "b"))
+
+  xwalk <- run_xwalk(areas, overlap = "ignore")
+
+  expect_equal(xwalk$NAME, "a")
+  expect_equal(xwalk$HOUSING20, 4)
+})
+
+test_that("a block with no area is not split", {
+  areas <- make_rects(list(c(0, 1), c(1, 2)), c("a", "b"))
+  blocks <- sf::st_sfc(
+    rect(0.5, 1.5),
+    # Degenerate: a line drawn as a polygon across the boundary
+    sf::st_polygon(list(rbind(c(0.9, 0.5), c(1.1, 0.5), c(0.9, 0.5)))),
+    crs = 2804
+  )
+
+  shares <- split_blocks_by_area(blocks, areas, make_valid = FALSE)
+
+  expect_false(anyNA(shares))
+  expect_equal(shares$.row, c(1, 1))
+  expect_equal(shares$.share, c(0.5, 0.5))
 })
 
 test_that("placement and min_block_share are validated", {

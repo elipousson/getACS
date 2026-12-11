@@ -185,7 +185,8 @@ make_block_xwalk <- function(
 #'   guaranteed to be inside the block, or [sf::st_centroid()]), which is faster
 #'   but gives the whole weight of a boundary block to one area. "largest",
 #'   which assigned each block to the area with the largest overlap, is
-#'   deprecated: it is much slower and does not improve the weights.
+#'   deprecated and uses "split", which divides a boundary block by area
+#'   share instead.
 #' @param min_block_share Smallest share of a block (0 to 1) to assign to an
 #'   area when `placement = "split"`. Smaller shares are dropped as slivers.
 #'   Defaults to 0.01.
@@ -201,8 +202,9 @@ make_block_xwalk <- function(
 #' @param overlap One of "error" (default), "warn", "ignore", or "all". If more
 #'   than `overlap_tolerance` of the total area is covered by more than one
 #'   feature in `area`, "error" and "warn" report the overlap and "ignore"
-#'   assigns each block to the first area containing it. In all three cases the
-#'   estimates for the overlapping areas are too low. "all" assigns each block
+#'   assigns each block (or, with `placement = "split"`, each part of a block)
+#'   to the first area containing it. With "warn" or "ignore" the estimates for
+#'   later overlapping areas are too low. "all" assigns each block
 #'   to every area containing it (with the share of the block in each area if
 #'   `placement = "split"`), so the estimates for each area are valid but must
 #'   not be summed across areas. The result has an "area_overlap"
@@ -259,10 +261,10 @@ make_area_xwalk <- function(
     lifecycle::deprecate_warn(
       when = "0.1.1.9004",
       what = I("`placement = \"largest\"`"),
-      details = "Blocks are now always placed using a surface point or centroid.
-        Using `placement = \"surface\"`."
+      details = "Blocks that cross an area boundary are now split between the
+        areas by area share. Using `placement = \"split\"`."
     )
-    placement <- "surface"
+    placement <- "split"
   }
 
   placement <- arg_match(placement)

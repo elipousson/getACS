@@ -16,8 +16,9 @@
 #' @param min_share Smallest share of a block (0 to 1) to assign to an area when
 #'   splitting (`placement = "split"`). Smaller shares are dropped as slivers.
 #' @param all_areas If `TRUE`, a block is assigned to every area it is in. If
-#'   `FALSE`, shares of a block are never more than 1 in total: a block is
-#'   assigned to the first area covering it.
+#'   `FALSE`, a block (or, when splitting, each part of a block) is assigned
+#'   only to the first area covering it, so shares of a block add up to the
+#'   share of the block inside the areas.
 #' @param coverage `TRUE`, `FALSE`, or a sf or sfc object. If `TRUE`, every
 #'   block counts toward the denominator of its tract share. If `FALSE`, only
 #'   the share of each block inside an area counts. If a sf or sfc object, a
@@ -43,7 +44,6 @@ assign_blocks_to_areas <- function(
 
   block_xwalk[[".row"]] <- seq_len(nrow(block_xwalk))
   block_geometry <- sf::st_geometry(block_xwalk)
-  area_names <- area[[name_col]]
 
   block_points <- suppressWarnings(
     switch(
@@ -161,6 +161,13 @@ split_blocks_by_area <- function(
   area_names <- area[[name_col]]
   area_geometry <- sf::st_geometry(area)
 
+  # Without `all_areas`, the part of a block where areas overlap belongs to
+  # the first area. Removing earlier areas from later ones does this for
+  # blocks inside one area and for the pieces of boundary blocks alike.
+  if (!all_areas) {
+    area_geometry <- make_areas_disjoint(area_geometry)
+  }
+
   covered_by <- sf::st_covered_by(block_geometry, area_geometry)
   intersects <- sf::st_intersects(block_geometry, area_geometry)
 
@@ -223,9 +230,16 @@ split_blocks_by_area <- function(
         unlist(partial, use.names = FALSE)
       )
 
-    split_blocks <- split_blocks[keep & split_blocks$.share >= min_share, ]
+    # A block with no area (e.g. degenerate geometry) has no share to split
+    split_blocks <- split_blocks[
+      keep &
+        is.finite(split_blocks$.share) &
+        split_blocks$.share >= min_share,
+      ,
+      drop = FALSE
+    ]
 
-    # Without overlap, a block's shares add to at most 1
+    # Disjoint areas give shares that add to at most 1 (up to rounding)
     if (!all_areas && nrow(split_blocks) > 0) {
       total <- stats::ave(split_blocks$.share, split_blocks$.row, FUN = sum)
       split_blocks$.share <- split_blocks$.share / pmax(total, 1)
@@ -236,6 +250,45 @@ split_blocks_by_area <- function(
   out[[name_col]] <- area_names[out$.area]
   out[[".area"]] <- NULL
   out[order(out[[".row"]]), c(".row", name_col, ".share"), drop = FALSE]
+}
+
+#' Remove from each area the parts covered by an earlier area
+#'
+#' Only areas whose interiors overlap an earlier area are changed, so areas
+#' that only share a boundary are left as they are.
+#'
+#' @param geometry A sfc of area polygons.
+#' @returns A sfc the same length as `geometry`. An area entirely inside
+#'   earlier areas becomes empty.
+#' @noRd
+make_areas_disjoint <- function(geometry) {
+  # The pattern tests whether interiors overlap (planar for lon/lat data)
+  overlaps <- suppressMessages(
+    sf::st_relate(geometry, geometry, pattern = "2********")
+  )
+
+  original <- geometry
+
+  for (i in seq_along(geometry)) {
+    earlier <- overlaps[[i]][overlaps[[i]] < i]
+
+    if (length(earlier) == 0) {
+      next
+    }
+
+    remainder <- suppressWarnings(
+      sf::st_difference(original[i], sf::st_union(original[earlier]))
+    )
+
+    # st_difference() drops an empty result
+    if (length(remainder) == 0) {
+      remainder <- sf::st_sfc(sf::st_polygon(), crs = sf::st_crs(geometry))
+    }
+
+    geometry[i] <- remainder
+  }
+
+  geometry
 }
 
 #' Summarise the share of each tract's weight in each area
