@@ -213,6 +213,17 @@ make_block_xwalk <- function(
 #' @param overlap_tolerance Share of the total area (0 to 1) that may be covered
 #'   by more than one feature before `overlap` applies. Defaults to 0.001 so
 #'   boundary slivers are ignored.
+#' @param min_weight_share Optional share (0 to 1) of the total block weight
+#'   that must be assigned to `area`, for example `0.99` when `area` covers the
+#'   whole extent of `block_xwalk` (such as planning districts covering a
+#'   city). If `NULL` (default), no check is done. If any `weight_col` falls
+#'   short, the function errors: a lower share means area was lost, for example
+#'   to invalid geometry, and every estimate would be too low without any other
+#'   warning. Shares just under 1 are expected with `placement = "split"`
+#'   because pieces smaller than `min_block_share` are dropped. Don't use it
+#'   when `area` covers only part of `block_xwalk`. With `overlap = "all"`,
+#'   blocks in more than one area are counted in each, so lost area can be
+#'   hidden.
 #' @param ... Passed to [make_block_xwalk()].
 #' @inheritParams rlang::args_error_context
 #' @returns A tibble or a sf object.
@@ -249,6 +260,7 @@ make_area_xwalk <- function(
   make_valid = TRUE,
   overlap = c("error", "warn", "ignore", "all"),
   overlap_tolerance = 0.001,
+  min_weight_share = NULL,
   ...
 ) {
   check_string(name_col, allow_empty = FALSE)
@@ -270,6 +282,7 @@ make_area_xwalk <- function(
   placement <- arg_match(placement)
   overlap <- arg_match(overlap)
   check_number_decimal(min_block_share, min = 0, max = 1)
+  check_number_decimal(min_weight_share, min = 0, max = 1, allow_null = TRUE)
 
   if (!has_name(area, name_col)) {
     cli_abort(
@@ -411,6 +424,15 @@ make_area_xwalk <- function(
     function(x) dplyr::coalesce(x, 0)
   )
 
+  if (!is.null(min_weight_share)) {
+    check_area_weight_share(
+      area_xwalk,
+      block_xwalk,
+      weight_col = weight_col,
+      min_weight_share = min_weight_share
+    )
+  }
+
   # Join area_geometry geometry to area
   if (keep_geometry) {
     area_xwalk <- dplyr::left_join(area_xwalk, area_geometry, by = name_col)
@@ -431,6 +453,58 @@ make_area_xwalk <- function(
   }
 
   area_xwalk
+}
+
+#' Check that the areas are assigned enough of the block weight
+#'
+#' Compares the weight assigned to the areas (the sum of `weight_col` in the
+#' crosswalk) to the total weight of the blocks. Two sums, so the check has no
+#' noticeable cost.
+#'
+#' @param area_xwalk,block_xwalk The crosswalk and the blocks used to make it.
+#' @returns Invisibly, a named numeric vector with the share for each weight.
+#' @noRd
+check_area_weight_share <- function(
+  area_xwalk,
+  block_xwalk,
+  weight_col = "HOUSING20",
+  min_weight_share = 0.99,
+  call = caller_env()
+) {
+  share <- vapply(
+    weight_col,
+    function(wcol) {
+      sum(area_xwalk[[wcol]], na.rm = TRUE) /
+        sum(block_xwalk[[wcol]], na.rm = TRUE)
+    },
+    numeric(1)
+  )
+
+  short <- !is.finite(share) | share < min_weight_share
+
+  if (any(short)) {
+    short_share <- set_names(
+      paste0(
+        "{.field ", weight_col[short], "}: ",
+        round(100 * share[short], 2), "%"
+      ),
+      rep("x", sum(short))
+    )
+
+    cli_abort(
+      c(
+        "{.arg area} is assigned less than {100 * min_weight_share}% of the
+        block weight.",
+        short_share,
+        "i" = "Check for invalid or missing geometry in {.arg area} (see
+        {.arg make_valid}) or set {.code min_weight_share = NULL} if
+        {.arg area} covers only part of {.arg block_xwalk}."
+      ),
+      call = call
+    )
+  }
+
+  invisible(share)
 }
 
 #' @noRd

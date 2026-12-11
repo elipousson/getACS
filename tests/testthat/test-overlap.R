@@ -350,3 +350,47 @@ test_that("placement and min_block_share are validated", {
   expect_error(run_xwalk(areas, placement = "nearest"), "placement")
   expect_error(run_xwalk(areas, min_block_share = 2), "min_block_share")
 })
+
+# Checking the share of block weight assigned ------------------------------
+
+test_that("min_weight_share passes when areas cover every block", {
+  areas <- make_rects(list(c(0, 2), c(2, 4)), c("a", "b"))
+
+  expect_no_error(run_xwalk(areas, min_weight_share = 0.99))
+})
+
+test_that("min_weight_share errors when areas miss block weight", {
+  # Only blocks 1 and 2: half the housing weight
+  areas <- make_rects(list(c(0, 2)), "a")
+
+  expect_error(
+    run_xwalk(areas, min_weight_share = 0.99),
+    "HOUSING20.*50%"
+  )
+  # Off by default: partial coverage is normal
+  expect_no_error(run_xwalk(areas))
+  expect_no_error(run_xwalk(areas, min_weight_share = 0.5))
+})
+
+test_that("min_weight_share checks every weight_col", {
+  blocks <- xwalk_blocks()
+  # Population is all in block 4, outside the area
+  blocks$POP20 <- c(0, 0, 0, 10)
+  areas <- make_rects(list(c(0, 3)), "a")
+
+  expect_error(
+    run_xwalk(
+      areas,
+      blocks = blocks,
+      weight_col = c("HOUSING20", "POP20"),
+      min_weight_share = 0.7
+    ),
+    "POP20"
+  )
+})
+
+test_that("min_weight_share is validated", {
+  areas <- make_rects(list(c(0, 2)), "a")
+
+  expect_error(run_xwalk(areas, min_weight_share = 2), "min_weight_share")
+})

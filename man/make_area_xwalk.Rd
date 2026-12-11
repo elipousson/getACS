@@ -30,6 +30,7 @@ make_area_xwalk(
   make_valid = TRUE,
   overlap = c("error", "warn", "ignore", "all"),
   overlap_tolerance = 0.001,
+  min_weight_share = NULL,
   ...
 )
 
@@ -168,6 +169,18 @@ value are dissolved first so duplicates are never counted as overlaps.}
 \item{overlap_tolerance}{Share of the total area (0 to 1) that may be covered
 by more than one feature before \code{overlap} applies. Defaults to 0.001 so
 boundary slivers are ignored.}
+
+\item{min_weight_share}{Optional share (0 to 1) of the total block weight
+that must be assigned to \code{area}, for example \code{0.99} when \code{area} covers the
+whole extent of \code{block_xwalk} (such as planning districts covering a
+city). If \code{NULL} (default), no check is done. If any \code{weight_col} falls
+short, the function errors: a lower share means area was lost, for example
+to invalid geometry, and every estimate would be too low without any other
+warning. Shares just under 1 are expected with \code{placement = "split"}
+because pieces smaller than \code{min_block_share} are dropped. Don't use it
+when \code{area} covers only part of \code{block_xwalk}. With \code{overlap = "all"},
+blocks in more than one area are counted in each, so lost area can be
+hidden.}
 
 \item{...}{Passed to \code{\link[=make_block_xwalk]{make_block_xwalk()}}.}
 
