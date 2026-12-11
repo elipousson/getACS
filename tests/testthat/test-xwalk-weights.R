@@ -166,3 +166,40 @@ test_that("use_area_xwalk() warns when summing intensive variables", {
   # No title columns to check
   expect_no_warning(run_weights(weight_col = "perc_HOUSING20"))
 })
+
+test_that("use_area_xwalk() warns when a denominator is in another weight group", {
+  data <- data.frame(
+    GEOID = rep(c("A", "B"), each = 2),
+    variable = rep(c("B25003_001", "B25003_002"), 2),
+    column_id = rep(c("B25003001", "B25003002"), 2),
+    denominator_column_id = rep(c(NA, "B25003001"), 2),
+    column_title = rep(c("Total:", "Owner occupied"), 2),
+    indent = rep(c(0, 1), 2),
+    universe = rep(c("Households", "Owner-occupied housing units"), 2),
+    estimate = c(10, 6, 20, 12),
+    moe = c(3, 2, 4, 3)
+  )
+
+  split_weights <- data.frame(
+    universe = c("households", "owner-occupied housing units"),
+    weight = c("housing", "population")
+  )
+
+  run_perc <- function(universe_weights) {
+    suppressMessages(
+      use_area_xwalk(
+        data,
+        weight_xwalk,
+        name_col = "name",
+        weight_col = weights,
+        universe_weights = universe_weights
+      )
+    )
+  }
+
+  expect_warning(run_perc(split_weights), "B25003_002")
+
+  same_weights <- split_weights
+  same_weights$weight <- "housing"
+  expect_no_warning(run_perc(same_weights))
+})

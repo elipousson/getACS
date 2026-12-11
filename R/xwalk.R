@@ -662,6 +662,16 @@ use_area_xwalk <- function(
     )
   }
 
+  if (perc) {
+    warn_split_denominators(
+      data,
+      group = group,
+      extensive_rows = extensive_rows,
+      variable_col = variable_col,
+      call = call
+    )
+  }
+
   area_data <- lapply(
     groups,
     function(group_i) {
@@ -703,6 +713,50 @@ use_area_xwalk <- function(
   )
 
   dplyr::bind_rows(area_data)
+}
+
+#' Warn if a variable and its denominator are summarised in different groups
+#'
+#' [use_area_xwalk()] calculates percentages within each group of rows with
+#' the same weight and value of `extensive`. A denominator in another group
+#' is not found, so the percentage is `NA`.
+#'
+#' @param group Group of each row of `data`.
+#' @param extensive_rows Logical vector: is each row extensive?
+#' @noRd
+warn_split_denominators <- function(
+  data,
+  group,
+  extensive_rows,
+  variable_col = "variable",
+  call = caller_env()
+) {
+  if (!all(has_name(data, c("column_id", "denominator_column_id")))) {
+    return(invisible(NULL))
+  }
+
+  denominator_row <- match(data[["denominator_column_id"]], data[["column_id"]])
+
+  # Only extensive variables get percentages
+  split <- extensive_rows &
+    !is.na(denominator_row) &
+    group != group[denominator_row]
+
+  if (!any(split)) {
+    return(invisible(NULL))
+  }
+
+  cli::cli_warn(
+    c(
+      "Some variables and their denominators use different weights or values
+      of {.arg extensive}, so their percentages are {.val NA}.",
+      "x" = "{.field {variable_col}}: {.val {unique(data[[variable_col]][split])}}.",
+      "i" = "Use the same weight for a table and its denominator (see
+      {.fn acs_universe_weights}) or calculate the percentages after
+      interpolation with {.fn join_acs_percent}."
+    ),
+    call = call
+  )
 }
 
 #' Resolve `extensive` to a logical vector with one value for each row
