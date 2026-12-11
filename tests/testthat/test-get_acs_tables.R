@@ -107,3 +107,114 @@ test_that("get_acs_tables works", {
     rep("B01003_001", 3)
   )
 })
+
+# Checking tables against the variable metadata ---------------------------
+
+# Mock tidycensus: `load_variables()` lists B01003 and S1701 and
+# `get_acs()` records the tables requested.
+local_table_mocks <- function(env = parent.frame(), fail_metadata = FALSE) {
+  # Cache table IDs in a temporary directory, not the user cache
+  cache_dir <- withr::local_tempdir(.local_envir = env)
+  local_mocked_bindings(acs_cache_dir = function(...) cache_dir, .env = env)
+
+  requested <- new.env()
+  requested$table <- character()
+  requested$datasets <- character()
+
+  local_mocked_bindings(
+    load_variables = function(year, dataset, ...) {
+      if (fail_metadata) {
+        stop("no metadata")
+      }
+      requested$datasets <- c(requested$datasets, dataset)
+      tibble::tibble(
+        name = c("B01003_001", "S1701_C01_001"),
+        label = "x",
+        concept = "x"
+      )
+    },
+    get_acs = function(geography, table = NULL, ...) {
+      requested$table <- c(requested$table, table)
+      tibble::tibble(
+        GEOID = "24510",
+        NAME = "Baltimore city, Maryland",
+        variable = paste0(table, "_001"),
+        estimate = 1,
+        moe = 1
+      )
+    },
+    .package = "tidycensus",
+    .env = env
+  )
+
+  requested
+}
+
+get_tables <- function(..., quiet = TRUE) {
+  get_acs_tables(
+    geography = "county",
+    year = 2022,
+    label = FALSE,
+    keep_geography = FALSE,
+    quiet = quiet,
+    ...
+  )
+}
+
+test_that("get_acs_tables() skips tables missing from the variable metadata", {
+  requested <- local_table_mocks()
+
+  expect_warning(
+    data <- get_tables(table = c("B01003", "B99999")),
+    "B99999"
+  )
+
+  expect_equal(requested$table, "B01003")
+  expect_equal(unique(data$variable), "B01003_001")
+})
+
+test_that("table IDs are cached for each dataset and year", {
+  requested <- local_table_mocks()
+
+  get_tables(table = "B01003")
+  get_tables(table = "B01003")
+
+  # Variable metadata is downloaded once
+  expect_equal(requested$datasets, "acs5")
+})
+
+test_that("get_acs_tables() returns an empty tibble if no table is available", {
+  requested <- local_table_mocks()
+
+  expect_warning(
+    expect_warning(data <- get_tables(table = "B99999"), "B99999"),
+    "empty tibble"
+  )
+
+  expect_equal(nrow(data), 0)
+  expect_length(requested$table, 0)
+})
+
+test_that("subject tables are checked against the subject dataset", {
+  requested <- local_table_mocks()
+
+  expect_no_warning(get_tables(table = c("B01003", "S1701")))
+
+  expect_setequal(requested$datasets, c("acs5", "acs5/subject"))
+  expect_equal(requested$table, c("B01003", "S1701"))
+})
+
+test_that("tables are downloaded unchecked if the metadata can't be loaded", {
+  requested <- local_table_mocks(fail_metadata = TRUE)
+
+  expect_message(get_tables(table = "B99999", quiet = FALSE), "not checked")
+  expect_equal(requested$table, "B99999")
+})
+
+test_that("check_table = FALSE skips the check", {
+  requested <- local_table_mocks()
+
+  expect_no_warning(get_tables(table = "B99999", check_table = FALSE))
+  expect_equal(requested$table, "B99999")
+  expect_length(requested$datasets, 0)
+})

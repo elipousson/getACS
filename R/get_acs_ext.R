@@ -72,6 +72,110 @@ vec_tidycensus <- function(..., .fn, .size = NULL, .call = caller_env()) {
 #' Helper function for get_acs_tables
 #'
 #' @noRd
+#' Dataset for each table in [tidycensus::load_variables()]
+#'
+#' Subject, data profile, and comparison profile tables are in separate
+#' datasets from detailed (B and C) tables.
+#' @noRd
+acs_table_dataset <- function(table, survey = "acs5") {
+  dplyr::case_when(
+    startsWith(table, "S") ~ paste0(survey, "/subject"),
+    startsWith(table, "DP") ~ paste0(survey, "/profile"),
+    startsWith(table, "CP") ~ paste0(survey, "/cprofile"),
+    .default = survey
+  )
+}
+
+#' Table IDs in the variable metadata for a dataset and year
+#'
+#' tidycensus (>= 2.0.0) no longer caches [tidycensus::load_variables()], so
+#' the table IDs are cached in [acs_cache_dir()]. Metadata for a released year
+#' does not change.
+#'
+#' @returns A character vector of table IDs, or `NULL` if the metadata can't
+#'   be loaded.
+#' @noRd
+load_acs_table_ids <- function(year, dataset = "acs5", cache = TRUE) {
+  cache_path <- file.path(
+    acs_cache_dir(),
+    paste0(gsub("/", "_", dataset), "_", year, "_table_ids.rds")
+  )
+
+  if (cache && file.exists(cache_path)) {
+    return(readRDS(cache_path))
+  }
+
+  variables <- rlang::try_fetch(
+    suppressMessages(
+      tidycensus::load_variables(year = year, dataset = dataset)
+    ),
+    error = function(cnd) NULL
+  )
+
+  if (is.null(variables) || !has_name(variables, "name")) {
+    return(NULL)
+  }
+
+  table_ids <- unique(sub("_.*$", "", variables[["name"]]))
+
+  if (cache) {
+    saveRDS(table_ids, cache_path)
+  }
+
+  table_ids
+}
+
+#' Keep the tables that are in the variable metadata for a year
+#'
+#' Tables are checked against the variable metadata from
+#' [tidycensus::load_variables()] (see [load_acs_table_ids()]). Missing tables
+#' are dropped with a warning. If the metadata for a dataset can't be loaded,
+#' its tables are kept.
+#'
+#' @returns The available tables.
+#' @noRd
+keep_available_acs_tables <- function(
+  table,
+  year,
+  survey = "acs5",
+  call = caller_env()
+) {
+  dataset <- acs_table_dataset(table, survey = survey)
+  available <- rep(TRUE, length(table))
+
+  for (dataset_i in unique(dataset)) {
+    table_ids <- load_acs_table_ids(year = year, dataset = dataset_i)
+
+    if (is.null(table_ids)) {
+      cli::cli_inform(
+        "Can't load the {.val {dataset_i}} variable metadata for {year}, so
+        {.arg table} is not checked.",
+        call = call
+      )
+      next
+    }
+
+    rows <- dataset == dataset_i
+    available[rows] <- table[rows] %in% table_ids
+  }
+
+  missing <- table[!available]
+
+  if (length(missing) > 0) {
+    cli::cli_warn(
+      c(
+        "{cli::qty(missing)}Table{?s} {.val {missing}} {?is/are} not in the
+        {.val {survey}} variable metadata for {year}.",
+        "i" = "Skipping {cli::qty(missing)}{?it/them}. Use
+        {.code check_table = FALSE} to download without checking."
+      ),
+      call = call
+    )
+  }
+
+  table[available]
+}
+
 get_acs_table_alert <- function(...) {
   cli::cli_progress_step(
     "Downloading table {list2(...)[['table']]}"
@@ -104,6 +208,13 @@ get_acs_table_alert <- function(...) {
 #'   [label_acs_metadata()] before returning the data frame.
 #' @param keep_geography If `TRUE` (default), bind geography and any supplied
 #'   county or state columns to the returned data frame.
+#' @param check_table If `TRUE` (default) and `table` is supplied without
+#'   `variables`, check each table against the variable metadata for `year`
+#'   and `survey` from [tidycensus::load_variables()] before downloading. The
+#'   table IDs for each year are cached in the getACS user cache directory. Tables that are missing for the year
+#'   are skipped with a warning; if none are left, an empty tibble is returned
+#'   with a warning. If the metadata can't be loaded, the tables are
+#'   downloaded without checking. Set to `FALSE` to skip the check.
 #' @inheritParams label_acs_metadata
 #' @inheritParams cli_quiet
 #' @inheritParams rlang::args_error_context
@@ -143,10 +254,12 @@ get_acs_tables <- function(
   reliability = FALSE,
   keep_geography = TRUE,
   geoid_col = "GEOID",
+  check_table = TRUE,
   quiet = FALSE,
   call = caller_env()
 ) {
   cli_quiet(quiet)
+  check_bool(check_table, call = call)
 
   survey_label <- acs_survey_label(
     survey = survey,
@@ -180,6 +293,25 @@ get_acs_tables <- function(
 
     if (is_null(variables)) {
       .fn <- get_acs_table_alert
+
+      if (check_table && length(year) == 1) {
+        table <- keep_available_acs_tables(
+          table,
+          year = year,
+          survey = survey,
+          call = call
+        )
+
+        if (length(table) == 0) {
+          cli::cli_warn(
+            "No tables in {.arg table} are available for {survey_label};
+            returning an empty tibble.",
+            call = call
+          )
+
+          return(tibble::tibble())
+        }
+      }
     }
   }
 
