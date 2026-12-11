@@ -1261,8 +1261,6 @@ make_area_groups <- function(area_name, variable) {
   )
 }
 
-#' Round unless `digits` is `NULL`
-#' @noRd
 #' Drop percents where the rounded denominator is zero
 #'
 #' Percents are calculated from unrounded weighted sums. An area with a tiny
@@ -1303,6 +1301,8 @@ drop_zero_denominator_perc <- function(
   data
 }
 
+#' Round unless `digits` is `NULL`
+#' @noRd
 round_if <- function(x, digits = NULL) {
   if (is.null(digits)) {
     return(x)
