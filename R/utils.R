@@ -78,6 +78,83 @@ check_has_name <- function(
   cli_abort(msg, call = call)
 }
 
+#' Resolve the columns that identify one area (and year) in long ACS data
+#'
+#' Used by functions that match rows for the same area, such as
+#' [replace_acs_medians()] and [replace_acs_averages()].
+#'
+#' @param data A data frame. If grouped, the grouping columns are always added
+#'   to `by`.
+#' @param by Character vector of column names, or `NULL` to use `name_col` and
+#'   the "geography" and "year" columns if `data` has them.
+#' @param name_col Name column. Required if `by` is `NULL`.
+#' @returns A character vector of column names in `data`.
+#' @noRd
+resolve_acs_by <- function(
+  data,
+  by = NULL,
+  name_col = "NAME",
+  call = caller_env()
+) {
+  if (is.null(by)) {
+    by <- c("geography", name_col, "year")
+    by <- by[by == name_col | by %in% names(data)]
+  }
+
+  check_character(by, call = call)
+  by <- union(by, dplyr::group_vars(data))
+  check_has_name(data, by, arg = "data", call = call)
+
+  by
+}
+
+#' Check that `by` and the variable identify each row
+#'
+#' Rows that share `by` and a variable would be combined (bins) or matched to
+#' the wrong row (ratios), for example if `data` stacks years or weights
+#' without a column in `by` to tell them apart.
+#'
+#' @param rows Row numbers of `data` to check.
+#' @noRd
+check_unique_by <- function(
+  data,
+  by,
+  rows = seq_len(nrow(data)),
+  variable_col = "variable",
+  call = caller_env()
+) {
+  keys <- data[rows, c(by, variable_col), drop = FALSE]
+
+  if (!vctrs::vec_duplicate_any(keys)) {
+    return(invisible(NULL))
+  }
+
+  duplicate <- vctrs::vec_slice(keys, which(vctrs::vec_duplicate_detect(keys)))
+
+  cli_abort(
+    c(
+      "{.arg by} and {.field {variable_col}} must identify each row of
+      {.arg data}.",
+      "x" = "{.field {variable_col}} {.val {duplicate[[variable_col]][[1]]}}
+      has more than one row for the same {.field {by}}.",
+      "i" = "Add the column that tells the rows apart (for example
+      {.field year} or {.field weight}) to {.arg by}, or group {.arg data} by
+      it."
+    ),
+    call = call
+  )
+}
+
+#' Group a data frame by `groups` if there are any
+#' @noRd
+regroup_data <- function(data, groups = character()) {
+  if (length(groups) == 0) {
+    return(data)
+  }
+
+  dplyr::group_by(data, dplyr::across(dplyr::all_of(groups)))
+}
+
 #' Check if object has a specified geometry type
 #' @noRd
 check_geometry_is_type <- function(

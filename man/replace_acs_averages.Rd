@@ -7,7 +7,8 @@
 replace_acs_averages(
   data,
   specs = acs_average_specs(),
-  by = c("geography", "NAME", "year"),
+  by = NULL,
+  name_col = "NAME",
   variable_col = "variable",
   value_col = "estimate",
   moe_col = "moe",
@@ -26,7 +27,14 @@ based on in \code{variable_col}.}
 \code{denominator} with variable names. Defaults to \code{\link[=acs_average_specs]{acs_average_specs()}}.}
 
 \item{by}{Columns identifying one area and year (or vintage). Numerator and
-denominator rows are matched to each average row on these columns.}
+denominator rows are matched to each average row on these columns. If
+\code{NULL} (default), \code{name_col} and the "geography" and "year" columns if
+\code{data} has them. If \code{data} is a grouped data frame, the grouping columns
+are added to \code{by}. \code{by} must identify each row of a variable: add a
+column such as \code{weight} if \code{data} stacks the same variable more than once
+for an area.}
+
+\item{name_col}{Name column used for the default \code{by}, Default: 'NAME'.}
 
 \item{variable_col, value_col, moe_col}{Variable, estimate, and margin of error
 column names.}

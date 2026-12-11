@@ -20,7 +20,13 @@
 #' @param specs A data frame with the columns `average_var`, `numerator`, and
 #'   `denominator` with variable names. Defaults to [acs_average_specs()].
 #' @param by Columns identifying one area and year (or vintage). Numerator and
-#'   denominator rows are matched to each average row on these columns.
+#'   denominator rows are matched to each average row on these columns. If
+#'   `NULL` (default), `name_col` and the "geography" and "year" columns if
+#'   `data` has them. If `data` is a grouped data frame, the grouping columns
+#'   are added to `by`. `by` must identify each row of a variable: add a
+#'   column such as `weight` if `data` stacks the same variable more than once
+#'   for an area.
+#' @param name_col Name column used for the default `by`, Default: 'NAME'.
 #' @param variable_col,value_col,moe_col Variable, estimate, and margin of error
 #'   column names.
 #' @param weight_col Name of a column with the weight used to interpolate each
@@ -64,7 +70,8 @@
 replace_acs_averages <- function(
   data,
   specs = acs_average_specs(),
-  by = c("geography", "NAME", "year"),
+  by = NULL,
+  name_col = "NAME",
   variable_col = "variable",
   value_col = "estimate",
   moe_col = "moe",
@@ -77,9 +84,13 @@ replace_acs_averages <- function(
   check_data_frame(data, call = call)
   check_data_frame(specs, call = call)
   check_has_name(specs, c("average_var", "numerator", "denominator"), call = call)
-  check_has_name(data, c(by, variable_col, value_col, moe_col), call = call)
+  by <- resolve_acs_by(data, by = by, name_col = name_col, call = call)
+  check_has_name(data, c(variable_col, value_col, moe_col), call = call)
   check_bool(allow_mixed_weights, call = call)
   check_number_decimal(min_denominator, min = 0, call = call)
+
+  groups <- dplyr::group_vars(data)
+  data <- dplyr::ungroup(data)
 
   if (!has_name(data, "estimate_method")) {
     data[["estimate_method"]] <- NA_character_
@@ -101,6 +112,14 @@ replace_acs_averages <- function(
 
     numerator_rows <- which(variable == specs$numerator[[i]])
     denominator_rows <- which(variable == specs$denominator[[i]])
+
+    check_unique_by(
+      data,
+      by = by,
+      rows = c(rows, numerator_rows, denominator_rows),
+      variable_col = variable_col,
+      call = call
+    )
 
     check_ratio_weights(
       data,
@@ -152,7 +171,7 @@ replace_acs_averages <- function(
     }
   }
 
-  data
+  regroup_data(data, groups)
 }
 
 #' Averages and the counts they can be recalculated from

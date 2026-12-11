@@ -137,9 +137,45 @@ test_that("custom specs and column names can be used", {
   )
 })
 
-test_that("by columns must be in the data", {
-  data <- make_area("a", pop = 1000, hh = 400)
+test_that("the default by works without a year column", {
+  # use_area_xwalk() output has geography and NAME but no year
+  data <- make_area("a", pop = 1000, hh = 400, pop_weight = "housing")
   data$year <- NULL
 
-  expect_error(replace_mixed(data), "year")
+  out <- replace_acs_averages(data)
+  expect_equal(out$estimate[out$variable == "B25010_001"], 2.5)
+})
+
+test_that("explicit by columns must be in the data", {
+  data <- make_area("a", pop = 1000, hh = 400)
+
+  expect_error(replace_mixed(data, by = c("NAME", "vintage")), "vintage")
+})
+
+test_that("stacked rows that by can't tell apart are an error", {
+  a <- make_area("a", pop = 1000, hh = 400)
+  b <- make_area("a", pop = 600, hh = 300)
+  b$year <- 2019
+
+  expect_error(
+    replace_mixed(rbind(a, b), by = c("geography", "NAME")),
+    "must identify each row"
+  )
+})
+
+test_that("grouping columns are added to by and the groups are kept", {
+  a <- make_area("a", pop = 1000, hh = 400)
+  b <- make_area("a", pop = 600, hh = 300)
+  b$year <- NULL
+  a$year <- NULL
+  a$vintage <- "2024"
+  b$vintage <- "2019"
+
+  data <- dplyr::group_by(rbind(a, b), vintage)
+  out <- replace_mixed(data)
+
+  expect_equal(dplyr::group_vars(out), "vintage")
+  avg <- out[out$variable == "B25010_001", ]
+  expect_equal(avg$estimate[avg$vintage == "2024"], 2.5)
+  expect_equal(avg$estimate[avg$vintage == "2019"], 2)
 })
