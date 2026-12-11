@@ -196,8 +196,8 @@ make_block_xwalk <- function(
 #' @param crs Coordinate reference system to use for input data. Recommended to
 #'   set to a projected CRS if input area data is in a geographic CRS.
 #' @param make_valid Default `TRUE`. If `TRUE`, apply [sf::st_make_valid()] to
-#'   the input area geometry and to any sf or sfc object passed to the `erase`
-#'   parameter. If this has any unexpected results, set `make_valid = FALSE` and
+#'   the input area geometry, to any sf or sfc object passed to the `erase`
+#'   parameter, and to `block_xwalk` when erasing geometry from it. If this has any unexpected results, set `make_valid = FALSE` and
 #'   prepare any invalid geometry before passing to this function.
 #' @param overlap One of "error" (default), "warn", "ignore", or "all". If more
 #'   than `overlap_tolerance` of the total area is covered by more than one
@@ -346,7 +346,8 @@ make_area_xwalk <- function(
       block_xwalk,
       erase = erase,
       area_threshold = area_threshold,
-      year = year
+      year = year,
+      make_valid = make_valid
     )
   }
 
@@ -433,7 +434,7 @@ make_area_xwalk <- function(
 }
 
 #' @noRd
-erase_input_geometry <- function(input_sf, erase_sf, make_valid = FALSE) {
+erase_input_geometry <- function(input_sf, erase_sf, make_valid = TRUE) {
   if (make_valid) {
     input_sf <- sf::st_make_valid(input_sf)
     erase_sf <- sf::st_make_valid(erase_sf)

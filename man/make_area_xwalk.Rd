@@ -149,8 +149,8 @@ geometry as the input area. Defaults to \code{FALSE}.}
 set to a projected CRS if input area data is in a geographic CRS.}
 
 \item{make_valid}{Default \code{TRUE}. If \code{TRUE}, apply \code{\link[sf:st_make_valid]{sf::st_make_valid()}} to
-the input area geometry and to any sf or sfc object passed to the \code{erase}
-parameter. If this has any unexpected results, set \code{make_valid = FALSE} and
+the input area geometry, to any sf or sfc object passed to the \code{erase}
+parameter, and to \code{block_xwalk} when erasing geometry from it. If this has any unexpected results, set \code{make_valid = FALSE} and
 prepare any invalid geometry before passing to this function.}
 
 \item{overlap}{One of "error" (default), "warn", "ignore", or "all". If more
