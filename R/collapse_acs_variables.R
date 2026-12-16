@@ -1,11 +1,14 @@
 #' Collapse variables into a new label column using `forcats::fct_collapse()`
 #'
-#' [collapse_acs_variables()] uses [forcats::fct_collapse()] to aggregated
-#' variables while creating a new label column. Other variables are retained in
+#' [collapse_acs_variables()] uses [forcats::fct_collapse()] to aggregate
+#' variables while creating a new label column. Variables are collapsed within
+#' each value of `name_col` and, if `data` has them, each `geography` and
+#' `year`, so data stacked across years or geographies (such as the output of
+#' [get_acs_ts()]) is not summed across them. Other columns are retained in
 #' list columns of unique values. If the data has percent columns
 #' (`perc_estimate` and `perc_moe`) and denominator columns, the percents are
 #' calculated again from the collapsed estimates. To group by additional
-#' variables, passed a grouped data frame to data and set `.add = TRUE`.
+#' variables, pass a grouped data frame to data and set `.add = TRUE`.
 #'
 #' @section Margins of error:
 #'
@@ -33,6 +36,21 @@
 #' Errors Using American Community Survey Data*.
 #' <https://www2.census.gov/programs-surveys/acs/tech_docs/accuracy/2019_ACS_Accuracy_Document_Worked_Examples.pdf>
 #'
+#' @returns A tibble with one row for each group and label:
+#'   - The grouping columns: `name_col`, `geography` and `year` if `data` has
+#'     them, and the groups of `data` if `.add = TRUE`.
+#'   - `label_col`: a factor (not an ordered factor) with levels in the order
+#'     the collapsed categories first appear in `data`, and `other_level`
+#'     last. Plots such as [plot_acs_col()] use this order.
+#'   - `variable_col`: a list column of the variables in each label.
+#'   - `value_col` and `moe_col`: the collapsed estimate and margin of error
+#'     (see "Margins of error"), rounded to `digits`.
+#'   - `perc_estimate` and `perc_moe`, if `data` has percent and denominator
+#'     columns.
+#'   - Reliability columns from [assign_acs_reliability()], if `reliability =
+#'     TRUE`.
+#'   - Every other column of `data` as a list column of its unique values in
+#'     the group.
 #' @param data ACS data frame input.
 #' @inheritParams forcats::fct_collapse
 #' @param name_col Name column name, Default: 'NAME'
@@ -104,6 +122,11 @@ collapse_acs_variables <- function(
     check_string(name_col, allow_empty = FALSE)
     data <- dplyr::group_by(data, .data[[name_col]], .add = .add)
   }
+
+  # Collapse within each geography and year, as replace_acs_medians() does,
+  # so stacked data is not summed across them
+  by_cols <- intersect(c("geography", "year"), names(data))
+  data <- dplyr::group_by(data, dplyr::across(all_of(by_cols)), .add = TRUE)
 
   data <- dplyr::mutate(
     data,

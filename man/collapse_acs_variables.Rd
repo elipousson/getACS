@@ -63,13 +63,34 @@ override existing groups. To add to the existing groups, use
 \item{extensive}{Must be \code{TRUE}. Collapsing intensive variables such as
 medians or averages is not supported and \code{FALSE} is an error.}
 }
+\value{
+A tibble with one row for each group and label:
+\itemize{
+\item The grouping columns: \code{name_col}, \code{geography} and \code{year} if \code{data} has
+them, and the groups of \code{data} if \code{.add = TRUE}.
+\item \code{label_col}: a factor (not an ordered factor) with levels in the order
+the collapsed categories first appear in \code{data}, and \code{other_level}
+last. Plots such as \code{\link[=plot_acs_col]{plot_acs_col()}} use this order.
+\item \code{variable_col}: a list column of the variables in each label.
+\item \code{value_col} and \code{moe_col}: the collapsed estimate and margin of error
+(see "Margins of error"), rounded to \code{digits}.
+\item \code{perc_estimate} and \code{perc_moe}, if \code{data} has percent and denominator
+columns.
+\item Reliability columns from \code{\link[=assign_acs_reliability]{assign_acs_reliability()}}, if \code{reliability = TRUE}.
+\item Every other column of \code{data} as a list column of its unique values in
+the group.
+}
+}
 \description{
-\code{\link[=collapse_acs_variables]{collapse_acs_variables()}} uses \code{\link[forcats:fct_collapse]{forcats::fct_collapse()}} to aggregated
-variables while creating a new label column. Other variables are retained in
+\code{\link[=collapse_acs_variables]{collapse_acs_variables()}} uses \code{\link[forcats:fct_collapse]{forcats::fct_collapse()}} to aggregate
+variables while creating a new label column. Variables are collapsed within
+each value of \code{name_col} and, if \code{data} has them, each \code{geography} and
+\code{year}, so data stacked across years or geographies (such as the output of
+\code{\link[=get_acs_ts]{get_acs_ts()}}) is not summed across them. Other columns are retained in
 list columns of unique values. If the data has percent columns
 (\code{perc_estimate} and \code{perc_moe}) and denominator columns, the percents are
 calculated again from the collapsed estimates. To group by additional
-variables, passed a grouped data frame to data and set \code{.add = TRUE}.
+variables, pass a grouped data frame to data and set \code{.add = TRUE}.
 }
 \section{Margins of error}{
 

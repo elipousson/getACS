@@ -180,3 +180,42 @@ test_that("collapsed percents use the unrounded sum and round last", {
   expect_equal(parts$perc_estimate, 0.8)
   expect_equal(parts$estimate, 0.01)
 })
+
+test_that("collapse_acs_variables() collapses within each year and geography", {
+  data <- data.frame(
+    NAME = "A",
+    geography = "county",
+    year = rep(c(2019, 2024), each = 3),
+    variable = rep(c("B1_001", "B1_002", "B1_003"), 2),
+    estimate = c(100, 40, 60, 200, 90, 110),
+    moe = c(5, 4, 3, 6, 5, 4)
+  )
+
+  out <- collapse_acs_variables(
+    data,
+    "Total" = "B1_001",
+    "Owner" = "B1_002",
+    other_level = "Other"
+  )
+
+  expect_equal(out$year, rep(c(2019, 2024), each = 3))
+  expect_type(out$geography, "character")
+  expect_equal(out$estimate, c(100, 40, 60, 200, 90, 110))
+
+  # label is a factor in category order, not an ordered factor
+  expect_s3_class(out$label, "factor", exact = TRUE)
+  expect_equal(levels(out$label), c("Total", "Owner", "Other"))
+
+  # Grouping by year already gives the same result
+  grouped <- collapse_acs_variables(
+    dplyr::group_by(data, year),
+    "Total" = "B1_001",
+    "Owner" = "B1_002",
+    other_level = "Other",
+    .add = TRUE
+  )
+  expect_equal(
+    dplyr::arrange(grouped, year, label)$estimate,
+    dplyr::arrange(out, year, label)$estimate
+  )
+})
