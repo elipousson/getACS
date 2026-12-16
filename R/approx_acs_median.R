@@ -369,7 +369,7 @@ approx_acs_median_by <- function(
 #' @param geography Geography of the sample size: `"county"` (default),
 #'   `"state"`, or `"us"`.
 #' @param state,county Passed to [tidycensus::get_acs()].
-#' @param year ACS end year(s).
+#' @param year ACS end year(s), Default: [acs_default_year()].
 #' @param survey Passed to [tidycensus::get_acs()], Default: `"acs5"`.
 #' @param ... Additional parameters passed to [tidycensus::get_acs()]. `output`
 #'   must be `"tidy"` (the default) if supplied.
@@ -386,7 +386,7 @@ get_acs_sample_size <- function(
   geography = "county",
   state = NULL,
   county = NULL,
-  year,
+  year = acs_default_year(),
   survey = "acs5",
   ...
 ) {

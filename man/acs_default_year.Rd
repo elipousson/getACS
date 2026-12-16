@@ -19,7 +19,7 @@ A whole number.
 \code{\link[=acs_default_year]{acs_default_year()}} returns the ACS end year getACS functions use when
 \code{year} isn't supplied: the \code{getACS.year} option if it is set, otherwise
 2024. Set the option to change the default for a session, for example
-\code{options(getACS.year = 2023)}.
+\code{options(getACS.year = 2023)}. See \link{getACS-options} for all options.
 }
 \examples{
 acs_default_year()

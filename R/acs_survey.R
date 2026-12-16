@@ -124,7 +124,7 @@ acs_survey_ts <- function(
 #' [acs_default_year()] returns the ACS end year getACS functions use when
 #' `year` isn't supplied: the `getACS.year` option if it is set, otherwise
 #' 2024. Set the option to change the default for a session, for example
-#' `options(getACS.year = 2023)`.
+#' `options(getACS.year = 2023)`. See [getACS-options] for all options.
 #'
 #' @inheritParams rlang::args_error_context
 #' @returns A whole number.

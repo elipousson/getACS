@@ -9,7 +9,7 @@ get_acs_sample_size(
   geography = "county",
   state = NULL,
   county = NULL,
-  year,
+  year = acs_default_year(),
   survey = "acs5",
   ...
 )
@@ -28,7 +28,7 @@ acs_sampling_percentage(
 
 \item{state, county}{Passed to \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}.}
 
-\item{year}{ACS end year(s).}
+\item{year}{ACS end year(s), Default: \code{\link[=acs_default_year]{acs_default_year()}}.}
 
 \item{survey}{Passed to \code{\link[tidycensus:get_acs]{tidycensus::get_acs()}}, Default: \code{"acs5"}.}
 

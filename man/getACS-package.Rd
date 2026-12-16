@@ -4,9 +4,29 @@
 \name{getACS-package}
 \alias{getACS}
 \alias{getACS-package}
+\alias{getACS-options}
 \title{getACS: Help Wrangling American Community Survey Data from tidycensus}
 \description{
 A package with helper functions for working with Census data downloaded with the tidycensus package.
+}
+\section{Options}{
+
+getACS reads these options, which you can set for a session with
+\code{\link[=options]{options()}} or for every session in your \code{.Rprofile}:
+\itemize{
+\item \code{getACS.year}: The ACS end year used when \code{year} isn't supplied, for
+example by \code{\link[=get_acs_tables]{get_acs_tables()}}, \code{\link[=get_acs_ts]{get_acs_ts()}}, \code{\link[=acs_survey_label]{acs_survey_label()}}, and
+\code{\link[=get_acs_sample_size]{get_acs_sample_size()}}. A whole number, Default: 2024. Read with
+\code{\link[=acs_default_year]{acs_default_year()}}. Functions that take the year from the data, such as
+\code{\link[=replace_acs_medians]{replace_acs_medians()}}, don't use it.
+}
+}
+
+\examples{
+# Use 2023 ACS data by default for the rest of the session
+old <- options(getACS.year = 2023)
+acs_default_year()
+options(old)
 }
 \seealso{
 Useful links:
