@@ -5,7 +5,7 @@
 \title{Load ACS variables with \code{\link[tidycensus:load_variables]{tidycensus::load_variables()}}}
 \usage{
 load_acs_vars(
-  year = 2022,
+  year = acs_default_year(),
   survey = "acs5",
   cache = deprecated(),
   variable_col = "variable",
@@ -16,7 +16,7 @@ load_acs_vars(
 )
 }
 \arguments{
-\item{year}{Sample year (between 2006 and 2022).}
+\item{year}{Sample year (2006 or later), Default: \code{\link[=acs_default_year]{acs_default_year()}}.}
 
 \item{survey}{Survey, "acs5", "acs3", or "acs1".}
 

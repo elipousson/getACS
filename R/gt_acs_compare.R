@@ -57,7 +57,7 @@ gt_acs_compare <- function(
   append_note = FALSE,
   hide_na_cols = TRUE,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   table = NULL,
   prefix = "Source: ",
   end = ".",

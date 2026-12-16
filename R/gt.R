@@ -243,7 +243,7 @@ tab_acs_source_note <- function(
   source_note = NULL,
   append_note = FALSE,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   table = NULL,
   table_label = "Table",
   prefix = "Source: ",

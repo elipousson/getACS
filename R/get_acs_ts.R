@@ -15,11 +15,17 @@
 #' downloaded, [get_acs_ts()] errors instead.
 #'
 #' @inheritParams get_acs_geographies
-#' @param year A numeric vector of years. If length 1, the function uses
-#'   [acs_survey_ts()] to get data for all comparable survey years back to the
-#'   start of the ACS. This is the recommended approach for using
-#'   [get_acs_ts()]. If length is greater than 1, return the selected years even
-#'   if those years may not be valid to compare.
+#' @param year A numeric vector of years, Default: [acs_default_year()]. If
+#'   length 1, the function uses [acs_survey_ts()] to get data for all
+#'   comparable survey years back to the start of the ACS. This is the
+#'   recommended approach for using [get_acs_ts()]. If length is greater than
+#'   1, return the selected years even if those years may not be valid to
+#'   compare.
+#' @param by Passed to [acs_survey_ts()] if `year` is length 1: the number of
+#'   years between the years downloaded. If `NULL` (default), the length of
+#'   the survey, so the samples don't overlap. `by = 1` downloads every year,
+#'   but overlapping 5-year estimates share sample years and are not
+#'   comparable. Ignored if `year` has more than one value.
 #' @inheritParams cli_quiet
 #' @inheritParams rlang::args_error_context
 #' @returns A data frame or sf object.
@@ -31,11 +37,12 @@ get_acs_ts <- function(
   variables = NULL,
   table = NULL,
   cache_table = deprecated(),
-  year = 2022,
+  year = acs_default_year(),
   state = NULL,
   county = NULL,
   survey = "acs5",
   ...,
+  by = NULL,
   quiet = FALSE,
   call = caller_env()
 ) {
@@ -49,7 +56,7 @@ get_acs_ts <- function(
   years <- year
 
   if (has_length(year, 1)) {
-    years <- acs_survey_ts(survey, year)
+    years <- acs_survey_ts(survey, year, by = by, call = call)
   }
 
   acs_data <- map(

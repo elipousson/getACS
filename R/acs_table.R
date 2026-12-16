@@ -70,7 +70,7 @@ acs_table_variables <- function(
   variables = NULL,
   data = NULL,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   sep = "_",
   width = 3,
   error_call = caller_env()

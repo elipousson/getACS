@@ -6,7 +6,7 @@
 \usage{
 get_acs_metadata(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   metadata = "table",
   ...,
   table = NULL,
@@ -20,7 +20,7 @@ get_acs_metadata(
 \arguments{
 \item{survey}{Survey, "acs5", "acs3", or "acs1".}
 
-\item{year}{Sample year (between 2006 and 2022).}
+\item{year}{Sample year (2006 or later), Default: \code{\link[=acs_default_year]{acs_default_year()}}.}
 
 \item{metadata}{Type of metadata to return, "table" or "column"}
 

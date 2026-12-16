@@ -8,7 +8,7 @@ labs_acs_survey(
   ...,
   caption = NULL,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   prefix = "Source: ",
   table = NULL,
   .data = NULL,
@@ -42,8 +42,9 @@ bottom-right of the plot by default.}
 
 \item{survey}{ACS survey, "acs5", "acs3", or "acs1".}
 
-\item{year}{Based on the year and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector
-of years for non-overlapping ACS samples to allow comparison.}
+\item{year}{ACS end year, Default: \code{\link[=acs_default_year]{acs_default_year()}}. Based on the year
+and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector of years back to the first
+release of the survey, \code{by} years apart.}
 
 \item{prefix}{Text to insert before ACS survey label.}
 

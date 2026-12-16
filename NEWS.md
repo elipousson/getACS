@@ -1,5 +1,7 @@
 # getACS (development)
 
+* The default ACS `year` is now 2024 (was 2022) and comes from the new `acs_default_year()`, which reads the `getACS.year` option. Use `options(getACS.year = 2022)` to keep the previous default (2026-12-16).
+* `acs_survey_ts()` and `get_acs_ts()` gain `by`, the number of years between the years returned or downloaded. The default (`NULL`) is the length of the survey, as before; `by = 1` gives every year, including overlapping 5-year estimates (2026-12-16).
 * `get_acs_ts()` no longer hides errors. A year that can't be downloaded is still skipped with a warning, but the warning now includes the original error, and if no year can be downloaded (for example with a misspelled `geography`) `get_acs_ts()` errors instead of returning an empty data frame (2026-12-16).
 * `get_acs_geographies()`, `get_acs_sample_size()`, `make_area_xwalk()`, `assess_area_xwalk()`, `join_tigris_geometry()`, and `load_decennial_vars()` report the original error, without the "Error in `map()`: In index: 1" wrapper from purrr (2026-12-16).
 * Export `parse_acs_bin_bounds()` and `approx_acs_median_by()`. `parse_acs_bin_bounds()` now reads bins with decimals (".50 to .99" was `[50, 100)` and is now `[0.5, 1)`; "10.0 to 14.9 percent" had an upper bound of 15.9 and now has 15) and open-ended bins followed by more words ("1.51 or more occupants per room"). None of the medians in `acs_median_specs()` use these bins. `approx_acs_median_by()` errors if `sampling_percentage` isn't length 1 or one value for each row (2026-12-16).

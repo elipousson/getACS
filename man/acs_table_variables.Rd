@@ -9,7 +9,7 @@ acs_table_variables(
   variables = NULL,
   data = NULL,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   sep = "_",
   width = 3,
   error_call = caller_env()
@@ -27,7 +27,7 @@ than one table_id value, the function will error}
 
 \item{survey}{Survey, "acs5", "acs3", or "acs1".}
 
-\item{year}{Sample year (between 2006 and 2022).}
+\item{year}{Sample year (2006 or later), Default: \code{\link[=acs_default_year]{acs_default_year()}}.}
 
 \item{sep}{A separator character between the table ID string and variable ID
 values.}

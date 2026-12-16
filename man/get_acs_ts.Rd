@@ -9,11 +9,12 @@ get_acs_ts(
   variables = NULL,
   table = NULL,
   cache_table = deprecated(),
-  year = 2022,
+  year = acs_default_year(),
   state = NULL,
   county = NULL,
   survey = "acs5",
   ...,
+  by = NULL,
   quiet = FALSE,
   call = caller_env()
 )
@@ -37,11 +38,12 @@ associated with the variable.}
 (>= 2.0.0) requests tables with Census API groups and no longer caches
 table variables.}
 
-\item{year}{A numeric vector of years. If length 1, the function uses
-\code{\link[=acs_survey_ts]{acs_survey_ts()}} to get data for all comparable survey years back to the
-start of the ACS. This is the recommended approach for using
-\code{\link[=get_acs_ts]{get_acs_ts()}}. If length is greater than 1, return the selected years even
-if those years may not be valid to compare.}
+\item{year}{A numeric vector of years, Default: \code{\link[=acs_default_year]{acs_default_year()}}. If
+length 1, the function uses \code{\link[=acs_survey_ts]{acs_survey_ts()}} to get data for all
+comparable survey years back to the start of the ACS. This is the
+recommended approach for using \code{\link[=get_acs_ts]{get_acs_ts()}}. If length is greater than
+1, return the selected years even if those years may not be valid to
+compare.}
 
 \item{state}{An optional vector of states for which you are requesting data.
 State names, postal codes, and FIPS codes are accepted. Defaults to NULL.}
@@ -54,6 +56,12 @@ Defaults to NULL.}
 expressed as "acs1", "acs3", and "acs5". The default selection is "acs5."}
 
 \item{...}{Other keyword arguments}
+
+\item{by}{Passed to \code{\link[=acs_survey_ts]{acs_survey_ts()}} if \code{year} is length 1: the number of
+years between the years downloaded. If \code{NULL} (default), the length of
+the survey, so the samples don't overlap. \code{by = 1} downloads every year,
+but overlapping 5-year estimates share sample years and are not
+comparable. Ignored if \code{year} has more than one value.}
 
 \item{quiet}{If \code{FALSE} (default), leave \code{cli.default_handler} option
 unchanged. If \code{TRUE}, set \code{cli.default_handler} to \link{suppressMessages}

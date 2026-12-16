@@ -11,7 +11,7 @@ acs_sample_min_year <- function(sample = "5", min_year = NULL, ...) {
 #' @noRd
 check_acs_survey <- function(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   sample = NULL,
   min_year = NULL,
   ...,
@@ -76,12 +76,24 @@ acs_survey_sample <- function(survey = "acs5") {
 }
 
 #' @rdname acs_survey
-#' @param year Based on the year and survey, [acs_survey_ts()] returns a vector
-#'   of years for non-overlapping ACS samples to allow comparison.
+#' @param year ACS end year, Default: [acs_default_year()]. Based on the year
+#'   and survey, [acs_survey_ts()] returns a vector of years back to the first
+#'   release of the survey, `by` years apart.
+#' @param by Number of years between the years returned by [acs_survey_ts()].
+#'   If `NULL` (default), the length of the survey (5 for `"acs5"`), so the
+#'   samples don't overlap and can be compared. Use `by = 1` for every year:
+#'   overlapping 5-year estimates share sample years, so the difference
+#'   between them is not a change over time.
 #' @export
 #' @importFrom glue glue
-acs_survey_ts <- function(survey = "acs5", year = 2022, call = caller_env()) {
+acs_survey_ts <- function(
+  survey = "acs5",
+  year = acs_default_year(),
+  by = NULL,
+  call = caller_env()
+) {
   check_acs_survey(survey, year, call = call)
+  check_number_whole(by, min = 1, allow_null = TRUE, call = call)
 
   if (identical(year, 2005)) {
     return(year)
@@ -102,14 +114,29 @@ acs_survey_ts <- function(survey = "acs5", year = 2022, call = caller_env()) {
 
   sample <- acs_survey_sample(survey)
   min_year <- acs_sample_min_year(sample)
-  sample <- as.integer(sample)
-  years <- year
+  by <- by %||% as.integer(sample)
 
-  while (min(years) %% min_year >= sample) {
-    years <- c(years, min(years) - sample)
-  }
+  seq(from = year, to = min_year, by = -by)
+}
 
-  years
+#' Default ACS year
+#'
+#' [acs_default_year()] returns the ACS end year getACS functions use when
+#' `year` isn't supplied: the `getACS.year` option if it is set, otherwise
+#' 2024. Set the option to change the default for a session, for example
+#' `options(getACS.year = 2023)`.
+#'
+#' @inheritParams rlang::args_error_context
+#' @returns A whole number.
+#' @examples
+#' acs_default_year()
+#'
+#' rlang::with_options(getACS.year = 2023, acs_default_year())
+#' @export
+acs_default_year <- function(call = caller_env()) {
+  year <- getOption("getACS.year", default = 2024)
+  check_number_whole(year, arg = "getOption(\"getACS.year\")", call = call)
+  year
 }
 
 #' @rdname acs_survey
@@ -121,7 +148,7 @@ acs_survey_ts <- function(survey = "acs5", year = 2022, call = caller_env()) {
 #' @export
 acs_survey_label <- function(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   pattern = "{year_start}-{year} ACS {sample}-year Estimates",
   prefix = ""
 ) {
@@ -145,7 +172,7 @@ acs_survey_label <- function(
 #' @importFrom knitr combine_words
 acs_survey_label_table <- function(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   prefix = "",
   table = NULL,
   table_label = "Table",

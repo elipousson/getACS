@@ -79,7 +79,7 @@ gt_acs <- function(
   hide_na_cols = TRUE,
   currency_value = FALSE,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   table = NULL,
   prefix = "Source: ",
   end = ".",

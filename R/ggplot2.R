@@ -15,7 +15,7 @@ labs_acs_survey <- function(
   ...,
   caption = NULL,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   prefix = "Source: ",
   table = NULL,
   .data = NULL,
@@ -153,7 +153,7 @@ scale_x_acs_ts <- function(
   ...,
   breaks = NULL,
   survey = "acs5",
-  year = 2022
+  year = acs_default_year()
 ) {
   ggplot2::scale_x_continuous(
     name = name,
@@ -170,7 +170,7 @@ scale_y_acs_ts <- function(
   ...,
   breaks = NULL,
   survey = "acs5",
-  year = 2022
+  year = acs_default_year()
 ) {
   ggplot2::scale_y_continuous(
     name = name,

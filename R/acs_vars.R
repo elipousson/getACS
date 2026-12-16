@@ -24,7 +24,7 @@
 #' @importFrom tidycensus load_variables
 #' @importFrom dplyr rename mutate
 load_acs_vars <- function(
-  year = 2022,
+  year = acs_default_year(),
   survey = "acs5",
   cache = deprecated(),
   variable_col = "variable",

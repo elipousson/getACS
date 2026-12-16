@@ -13,18 +13,23 @@ acs_survey_match(survey = "acs5", error_call = caller_env())
 
 acs_survey_sample(survey = "acs5")
 
-acs_survey_ts(survey = "acs5", year = 2022, call = caller_env())
+acs_survey_ts(
+  survey = "acs5",
+  year = acs_default_year(),
+  by = NULL,
+  call = caller_env()
+)
 
 acs_survey_label(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   pattern = "{year_start}-{year} ACS {sample}-year Estimates",
   prefix = ""
 )
 
 acs_survey_label_table(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   prefix = "",
   table = NULL,
   table_label = "Table",
@@ -44,8 +49,15 @@ running function, e.g. \code{caller_env()}. The function will be
 mentioned in error messages as the source of the error. See the
 \code{call} argument of \code{\link[rlang:abort]{abort()}} for more information.}
 
-\item{year}{Based on the year and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector
-of years for non-overlapping ACS samples to allow comparison.}
+\item{year}{ACS end year, Default: \code{\link[=acs_default_year]{acs_default_year()}}. Based on the year
+and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector of years back to the first
+release of the survey, \code{by} years apart.}
+
+\item{by}{Number of years between the years returned by \code{\link[=acs_survey_ts]{acs_survey_ts()}}.
+If \code{NULL} (default), the length of the survey (5 for \code{"acs5"}), so the
+samples don't overlap and can be compared. Use \code{by = 1} for every year:
+overlapping 5-year estimates share sample years, so the difference
+between them is not a change over time.}
 
 \item{call}{The execution environment of a currently
 running function, e.g. \code{caller_env()}. The function will be

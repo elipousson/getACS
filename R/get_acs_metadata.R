@@ -16,7 +16,7 @@ acs_cache_dir <- function(pkg = "getACS", recursive = TRUE) {
 #' repository](https://github.com/censusreporter/census-table-metadata).
 #'
 #' @param survey Survey, "acs5", "acs3", or "acs1".
-#' @param year Sample year (between 2006 and 2022).
+#' @param year Sample year (2006 or later), Default: [acs_default_year()].
 #' @param metadata Type of metadata to return, "table" or "column"
 #' @inheritDotParams readr::read_csv
 #' @returns A data frame with data from the
@@ -26,7 +26,7 @@ acs_cache_dir <- function(pkg = "getACS", recursive = TRUE) {
 #' @importFrom rappdirs user_cache_dir
 get_acs_metadata <- function(
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   metadata = "table",
   ...,
   table = NULL,
@@ -144,7 +144,7 @@ get_acs_metadata <- function(
 label_acs_metadata <- function(
   data,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   perc = TRUE,
   reliability = FALSE,
   moe_level = 90,
@@ -188,7 +188,7 @@ label_acs_metadata <- function(
 label_acs_table_metadata <- function(
   data,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   variable_col = "variable",
   table_id_col = "table_id",
   call = caller_env()
@@ -287,7 +287,7 @@ join_acs_race_iteration <- function(
 label_acs_column_metadata <- function(
   data,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   variable_col = "variable",
   column_id_col = "column_id",
   column_title_col = "column_title",

@@ -32,9 +32,21 @@ scale_x_acs_percent(
 
 scale_y_acs_estimate(name = "Estimate", ..., labels = scales::label_comma())
 
-scale_x_acs_ts(name = "Year", ..., breaks = NULL, survey = "acs5", year = 2022)
+scale_x_acs_ts(
+  name = "Year",
+  ...,
+  breaks = NULL,
+  survey = "acs5",
+  year = acs_default_year()
+)
 
-scale_y_acs_ts(name = "Year", ..., breaks = NULL, survey = "acs5", year = 2022)
+scale_y_acs_ts(
+  name = "Year",
+  ...,
+  breaks = NULL,
+  survey = "acs5",
+  year = acs_default_year()
+)
 }
 \arguments{
 \item{...}{Other arguments passed on to \verb{scale_(x|y)_continuous()}}
@@ -75,8 +87,9 @@ Also accepts rlang \link[rlang:as_function]{lambda} function notation.
 
 \item{survey}{ACS survey, "acs5", "acs3", or "acs1".}
 
-\item{year}{Based on the year and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector
-of years for non-overlapping ACS samples to allow comparison.}
+\item{year}{ACS end year, Default: \code{\link[=acs_default_year]{acs_default_year()}}. Based on the year
+and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector of years back to the first
+release of the survey, \code{by} years apart.}
 }
 \description{
 Scales for plotting ACS data with ggplot2

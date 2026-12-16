@@ -9,7 +9,7 @@ tab_acs_source_note(
   source_note = NULL,
   append_note = FALSE,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   table = NULL,
   table_label = "Table",
   prefix = "Source: ",
@@ -35,8 +35,9 @@ ACS label.}
 
 \item{survey}{ACS survey, "acs5", "acs3", or "acs1".}
 
-\item{year}{Based on the year and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector
-of years for non-overlapping ACS samples to allow comparison.}
+\item{year}{ACS end year, Default: \code{\link[=acs_default_year]{acs_default_year()}}. Based on the year
+and survey, \code{\link[=acs_survey_ts]{acs_survey_ts()}} returns a vector of years back to the first
+release of the survey, \code{by} years apart.}
 
 \item{table}{One or more table IDs to include in label or source note.}
 

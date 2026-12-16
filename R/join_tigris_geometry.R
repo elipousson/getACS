@@ -7,7 +7,7 @@ get_tigris_geometry <- function(
   geography = NULL,
   state = NULL,
   county = NULL,
-  year = 2022,
+  year = acs_default_year(),
   by = "GEOID",
   suffix = c("", "_geometry"),
   crs = NULL,
@@ -52,7 +52,7 @@ join_tigris_geometry <- function(
   geography = NULL,
   state = NULL,
   county = NULL,
-  year = 2022,
+  year = acs_default_year(),
   ...
 ) {
   if (!is.null(data)) {

@@ -6,7 +6,7 @@
 \usage{
 get_geography_params(
   geography,
-  year = 2022,
+  year = acs_default_year(),
   state = NULL,
   county = NULL,
   allow_decennial = FALSE,

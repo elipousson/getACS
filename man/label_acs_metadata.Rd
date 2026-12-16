@@ -10,7 +10,7 @@ Census Reporter}
 label_acs_metadata(
   data,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   perc = TRUE,
   reliability = FALSE,
   moe_level = 90,
@@ -22,7 +22,7 @@ label_acs_metadata(
 label_acs_table_metadata(
   data,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   variable_col = "variable",
   table_id_col = "table_id",
   call = caller_env()
@@ -31,7 +31,7 @@ label_acs_table_metadata(
 label_acs_column_metadata(
   data,
   survey = "acs5",
-  year = 2022,
+  year = acs_default_year(),
   variable_col = "variable",
   column_id_col = "column_id",
   column_title_col = "column_title",
@@ -44,7 +44,7 @@ label_acs_column_metadata(
 
 \item{survey}{Survey, "acs5", "acs3", or "acs1".}
 
-\item{year}{Sample year (between 2006 and 2022).}
+\item{year}{Sample year (2006 or later), Default: \code{\link[=acs_default_year]{acs_default_year()}}.}
 
 \item{perc}{If \code{TRUE} (default), use the denominator column ID to calculate
 each estimate as a percent share of the denominator value and use
