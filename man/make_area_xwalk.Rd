@@ -317,7 +317,7 @@ tract, 2.4 to 3 times the implied margin of error.
 For tracts entirely within an area (weight 1) all three are the same.
 
 With \code{extensive = FALSE} (weighted means, e.g. of tract medians) the margin
-of error is dropped. A weighted mean of medians is not a median of the
+of error is \code{NA}, with a message. A weighted mean of medians is not a median of the
 combined area, and the Census Bureau does not provide a formula for the
 margin of error of an aggregated median. Approximating the median of a
 combined area from the counts in each bin of the underlying table, as the

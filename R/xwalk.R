@@ -635,7 +635,7 @@ erase_input_sf <- function(
 #' For tracts entirely within an area (weight 1) all three are the same.
 #'
 #' With `extensive = FALSE` (weighted means, e.g. of tract medians) the margin
-#' of error is dropped. A weighted mean of medians is not a median of the
+#' of error is `NA`, with a message. A weighted mean of medians is not a median of the
 #' combined area, and the Census Bureau does not provide a formula for the
 #' margin of error of an aggregated median. Approximating the median of a
 #' combined area from the counts in each bin of the underlying table, as the
@@ -729,6 +729,18 @@ use_area_xwalk <- function(
 
   if (is_true(extensive)) {
     warn_summed_intensive(data, variable_col = variable_col, call = call)
+  }
+
+  if (!all(extensive_rows)) {
+    cli::cli_inform(
+      c(
+        "Margins of error are {.val {NA}} for weighted means
+        ({.code extensive = FALSE}).",
+        "i" = "A weighted mean of tract medians has no valid margin of error.
+        Use {.fn replace_acs_medians} to recalculate medians and their margins
+        of error from binned counts."
+      )
+    )
   }
 
   weight_by_universe <- !is.null(names(weight_col))
@@ -1451,17 +1463,16 @@ summarise_weighted_mean <- function(
   mean_estimate <- dplyr::if_else(denominator > 0, numerator / denominator, NA_real_)
   first_row <- groups$first_row
 
-  # FIXME: A weighted mean of medians has no valid margin of error (see the
-  # "Margins of error" section of `use_area_xwalk()`). Approximating a median
-  # and its standard error from the counts in each bin follows the approach in
-  # census-data-aggregator by the L.A. Times Data Desk:
-  # https://github.com/datadesk/census-data-aggregator#approximating-medians
-  # Another candidate for an MOE of a weighted mean of tract medians is the
-  # delta-method formula at https://civicdataatlas.org/moe-computation
+  # A weighted mean of medians has no valid margin of error (see the "Margins
+  # of error" section of `use_area_xwalk()`), so it is NA. `replace_acs_medians()`
+  # approximates medians and margins of error from binned counts. A possible
+  # opt-in for tables without bins is the delta-method formula at
+  # https://civicdataatlas.org/moe-computation (see TODO.md).
   dplyr::tibble(
     "{name_col}" := data[[name_col]][first_row],
     "{variable_col}" := data[[variable_col]][first_row],
-    "{value_col}" := round_if(mean_estimate, digits)
+    "{value_col}" := round_if(mean_estimate, digits),
+    "{moe_col}" := NA_real_
   )
 }
 

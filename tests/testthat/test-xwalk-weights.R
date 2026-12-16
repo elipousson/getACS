@@ -203,3 +203,36 @@ test_that("use_area_xwalk() warns when a denominator is in another weight group"
   same_weights$weight <- "housing"
   expect_no_warning(run_perc(same_weights))
 })
+
+test_that("use_area_xwalk() gives weighted means an NA margin of error", {
+  run_means <- function(extensive) {
+    use_area_xwalk(
+      weight_data,
+      weight_xwalk,
+      name_col = "name",
+      weight_col = "perc_HOUSING20",
+      perc = FALSE,
+      digits = 2,
+      extensive = extensive
+    )
+  }
+
+  # All rows are weighted means: the moe column is kept, not dropped
+  expect_message(
+    means <- run_means(FALSE),
+    "Margins of error are NA for weighted means"
+  )
+  expect_true(has_name(means, "moe"))
+  expect_true(all(is.na(means$moe)))
+
+  # Mixed: only the weighted means are NA, with one message
+  mixed_extensive <- weight_data$variable == "B01003_001"
+  msgs <- testthat::capture_messages(mixed <- run_means(mixed_extensive))
+  expect_identical(sum(grepl("Margins of error are NA", msgs)), 1L)
+  expect_true(all(is.na(mixed$moe[mixed$variable == "B25003_001"])))
+  expect_false(anyNA(mixed$moe[mixed$variable == "B01003_001"]))
+
+  # No message when every row is summed
+  msgs <- testthat::capture_messages(run_means(TRUE))
+  expect_false(any(grepl("Margins of error are NA", msgs)))
+})
