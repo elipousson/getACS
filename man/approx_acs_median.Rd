@@ -28,7 +28,7 @@ county. The Data Desk lists 2.5 (1-year ACS) and 12.5 (5-year ACS). If
 \item{design_factor}{Design factor, Default: 1 (no adjustment). The Census
 Bureau publishes design factors for PUMS characteristics, not for tables.
 With the realized interview rate, a design factor of 1 gave margins of
-error close to published tract margins of error in three cities (see
+error close to published tract margins of error in four counties (see
 \code{\link[=acs_sampling_percentage]{acs_sampling_percentage()}}).}
 
 \item{method}{Interpolation within bins, \code{"linear"} (default, uniform within

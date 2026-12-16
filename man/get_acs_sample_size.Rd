@@ -65,16 +65,21 @@ The \emph{realized} interview rate (\code{pct_interviews}: final housing unit
 interviews divided by housing units) is the default. It was compared with
 published tract margins of error for median household income (B19013 from
 B19001), home value (B25077 from B25075), and age (B01002 from B01001) in
-Baltimore City, Philadelphia, and Richmond in the 2015 and 2024 5-year ACS
-(\code{dev/benchmark-median-moe.R} in the package source). With a design factor
-of 1, the median ratio of approximate to published margin of error was
-0.75 to 1.16 with the realized interview rate, closer to 1 than the initial
-addresses selected rate (\code{pct_initial}, 0.46 to 0.90) or the nominal 12.5
-percent (0.40 to 0.93) in every place, year, and median. Ratios for single
-tracts vary (10th to 90th percentile about 0.45 to 1.65), and the
-approximate margins of error for income and age were somewhat low in 2024
-(0.75 to 0.83). B98001 is not published below the county level so the
-county rate applies to all tracts and areas in the county.
+Baltimore City, Baltimore County, Philadelphia, and Richmond in the 2015,
+2019, 2022, and 2024 5-year ACS (\code{dev/benchmark-median-moe.R} in the
+package source). With a design factor of 1, the median ratio of
+approximate to published margin of error was closer to 1 with the realized
+interview rate than with the initial addresses selected rate
+(\code{pct_initial}) or the nominal 12.5 percent in 44 of 48 places, years, and
+medians (the others: home value in 2015 and 2019, where the realized rate
+gave ratios of 1.16 to 1.18). Median ratios with the realized rate were
+0.96 to 1.18 for home value, 0.75 to 1.06 for income, and 0.76 to 1.00 for
+age. For income and age they were lower in 2022 and 2024 (0.75 to 0.85)
+than in 2015 and 2019 (0.80 to 1.06) in every place, so approximate margins
+of error for those medians are likely too small in recent years. Ratios
+for single tracts vary (10th to 90th percentile about 0.45 to 1.8).
+B98001 is not published below the county level so the county rate applies
+to all tracts and areas in the county.
 }
 \examples{
 \dontrun{

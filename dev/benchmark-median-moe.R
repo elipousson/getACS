@@ -3,8 +3,9 @@
 #
 # Follows baltimorecensus dev/validate-median-moe.R, which checked Baltimore
 # City only, and adds Philadelphia and Richmond (the places used for the
-# `moe_scale` benchmark in baltimorecensus dev/benchmark-scale-moe-county.R).
-# Baltimore City is repeated as a control.
+# `moe_scale` benchmark in baltimorecensus dev/benchmark-scale-moe-county.R)
+# and Baltimore County as a suburban county. Baltimore City is repeated as a
+# control.
 #
 # For each tract, approx_acs_median_by() approximates the median from the bins
 # of the table with a design factor of 1 and the sampling percentage of the
@@ -29,9 +30,10 @@ places <- tibble::tribble(
   ~place,              ~state, ~county,
   "Baltimore city, MD", "24",   "510",
   "Philadelphia, PA",   "42",   "101",
-  "Richmond city, VA",  "51",   "760"
+  "Richmond city, VA",  "51",   "760",
+  "Baltimore County, MD", "24", "005"
 )
-years <- c(2015, 2024)
+years <- c(2015, 2019, 2022, 2024)
 
 specs <- tibble::tribble(
   ~median_var,  ~bin_table, ~ids,            ~label,

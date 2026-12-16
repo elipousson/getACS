@@ -1,55 +1,145 @@
 place,year,label,sampling,rate,n_tracts,p10,median_ratio,p90,corr_log
+"Baltimore County, MD",2015,Home value,county_initial,11.37,209,0.7,0.97,1.3,0.9
+"Baltimore County, MD",2019,Home value,county_initial,11.34,210,0.69,0.94,1.4,0.89
+"Baltimore County, MD",2022,Home value,county_initial,10.32,215,0.53,0.76,1.19,0.88
+"Baltimore County, MD",2024,Home value,county_initial,10.05,215,0.52,0.78,1.18,0.78
 "Baltimore city, MD",2015,Home value,county_initial,14.4,194,0.53,0.78,1.02,0.93
+"Baltimore city, MD",2019,Home value,county_initial,14.61,194,0.54,0.72,1.03,0.93
+"Baltimore city, MD",2022,Home value,county_initial,13.65,188,0.44,0.65,0.9,0.9
 "Baltimore city, MD",2024,Home value,county_initial,12.77,187,0.4,0.61,0.87,0.87
 "Philadelphia, PA",2015,Home value,county_initial,11.59,370,0.61,0.8,1.15,0.96
+"Philadelphia, PA",2019,Home value,county_initial,11.42,370,0.54,0.75,1.11,0.95
+"Philadelphia, PA",2022,Home value,county_initial,10.21,376,0.37,0.61,0.93,0.91
 "Philadelphia, PA",2024,Home value,county_initial,9.71,374,0.39,0.61,0.9,0.9
 "Richmond city, VA",2015,Home value,county_initial,13.17,65,0.66,0.9,1.23,0.96
+"Richmond city, VA",2019,Home value,county_initial,13.19,65,0.6,0.87,1.21,0.94
+"Richmond city, VA",2022,Home value,county_initial,11.52,70,0.46,0.7,1.05,0.87
 "Richmond city, VA",2024,Home value,county_initial,11.18,71,0.44,0.76,1.06,0.87
+"Baltimore County, MD",2015,Home value,county_interviews,7.98,209,0.85,1.17,1.59,0.9
+"Baltimore County, MD",2019,Home value,county_interviews,7.45,210,0.88,1.18,1.78,0.89
+"Baltimore County, MD",2022,Home value,county_interviews,5.94,215,0.72,1.04,1.59,0.89
+"Baltimore County, MD",2024,Home value,county_interviews,5.52,215,0.71,1.09,1.63,0.78
 "Baltimore city, MD",2015,Home value,county_interviews,7.97,194,0.78,1.08,1.52,0.93
+"Baltimore city, MD",2019,Home value,county_interviews,7.31,194,0.81,1.09,1.64,0.92
+"Baltimore city, MD",2022,Home value,county_interviews,5.8,188,0.74,1.02,1.57,0.88
 "Baltimore city, MD",2024,Home value,county_interviews,5.12,187,0.71,1.04,1.53,0.89
 "Philadelphia, PA",2015,Home value,county_interviews,6.79,370,0.82,1.09,1.58,0.95
+"Philadelphia, PA",2019,Home value,county_interviews,5.98,370,0.78,1.1,1.6,0.95
+"Philadelphia, PA",2022,Home value,county_interviews,4.42,376,0.62,0.96,1.54,0.91
 "Philadelphia, PA",2024,Home value,county_interviews,3.91,374,0.66,0.99,1.56,0.89
 "Richmond city, VA",2015,Home value,county_interviews,8.25,65,0.86,1.16,1.64,0.95
+"Richmond city, VA",2019,Home value,county_interviews,7.79,65,0.84,1.16,1.65,0.94
+"Richmond city, VA",2022,Home value,county_interviews,6.1,70,0.69,1.08,1.59,0.85
 "Richmond city, VA",2024,Home value,county_interviews,5.5,71,0.66,1.11,1.66,0.88
+"Baltimore County, MD",2015,Home value,nominal_12.5,12.5,209,0.66,0.92,1.23,0.9
+"Baltimore County, MD",2019,Home value,nominal_12.5,12.5,210,0.65,0.89,1.32,0.89
+"Baltimore County, MD",2022,Home value,nominal_12.5,12.5,215,0.47,0.68,1.06,0.88
+"Baltimore County, MD",2024,Home value,nominal_12.5,12.5,215,0.46,0.69,1.04,0.78
 "Baltimore city, MD",2015,Home value,nominal_12.5,12.5,194,0.59,0.86,1.13,0.93
+"Baltimore city, MD",2019,Home value,nominal_12.5,12.5,194,0.6,0.8,1.14,0.93
+"Baltimore city, MD",2022,Home value,nominal_12.5,12.5,188,0.47,0.67,0.96,0.9
 "Baltimore city, MD",2024,Home value,nominal_12.5,12.5,187,0.4,0.62,0.88,0.87
 "Philadelphia, PA",2015,Home value,nominal_12.5,12.5,370,0.58,0.77,1.1,0.96
+"Philadelphia, PA",2019,Home value,nominal_12.5,12.5,370,0.51,0.71,1.05,0.95
+"Philadelphia, PA",2022,Home value,nominal_12.5,12.5,376,0.32,0.55,0.83,0.91
 "Philadelphia, PA",2024,Home value,nominal_12.5,12.5,374,0.33,0.53,0.79,0.9
 "Richmond city, VA",2015,Home value,nominal_12.5,12.5,65,0.68,0.93,1.27,0.96
+"Richmond city, VA",2019,Home value,nominal_12.5,12.5,65,0.62,0.9,1.24,0.94
+"Richmond city, VA",2022,Home value,nominal_12.5,12.5,70,0.43,0.68,1.01,0.87
 "Richmond city, VA",2024,Home value,nominal_12.5,12.5,71,0.4,0.71,0.98,0.87
+"Baltimore County, MD",2015,Household income,county_initial,11.37,209,0.55,0.81,1.32,0.72
+"Baltimore County, MD",2019,Household income,county_initial,11.34,208,0.48,0.81,1.3,0.67
+"Baltimore County, MD",2022,Household income,county_initial,10.32,210,0.38,0.64,1.04,0.72
+"Baltimore County, MD",2024,Household income,county_initial,10.05,206,0.35,0.59,0.99,0.71
 "Baltimore city, MD",2015,Household income,county_initial,14.4,197,0.49,0.66,1.03,0.83
+"Baltimore city, MD",2019,Household income,county_initial,14.61,197,0.43,0.63,0.93,0.83
+"Baltimore city, MD",2022,Household income,county_initial,13.65,194,0.3,0.52,0.81,0.74
 "Baltimore city, MD",2024,Household income,county_initial,12.77,194,0.31,0.5,0.82,0.8
 "Philadelphia, PA",2015,Household income,county_initial,11.59,374,0.49,0.7,1.04,0.85
+"Philadelphia, PA",2019,Household income,county_initial,11.42,374,0.44,0.62,0.97,0.84
+"Philadelphia, PA",2022,Household income,county_initial,10.21,381,0.3,0.5,0.83,0.77
 "Philadelphia, PA",2024,Household income,county_initial,9.71,374,0.29,0.48,0.82,0.74
 "Richmond city, VA",2015,Household income,county_initial,13.17,65,0.55,0.82,1.14,0.85
+"Richmond city, VA",2019,Household income,county_initial,13.19,65,0.49,0.74,1.06,0.86
+"Richmond city, VA",2022,Household income,county_initial,11.52,74,0.41,0.6,0.87,0.88
 "Richmond city, VA",2024,Household income,county_initial,11.18,72,0.36,0.54,0.85,0.8
+"Baltimore County, MD",2015,Household income,county_interviews,7.98,209,0.68,0.99,1.62,0.72
+"Baltimore County, MD",2019,Household income,county_interviews,7.45,208,0.61,1.04,1.64,0.67
+"Baltimore County, MD",2022,Household income,county_interviews,5.94,209,0.53,0.85,1.41,0.72
+"Baltimore County, MD",2024,Household income,county_interviews,5.52,202,0.5,0.81,1.39,0.71
 "Baltimore city, MD",2015,Household income,county_interviews,7.97,197,0.71,0.95,1.46,0.82
+"Baltimore city, MD",2019,Household income,county_interviews,7.31,197,0.63,0.93,1.51,0.81
+"Baltimore city, MD",2022,Household income,county_interviews,5.8,194,0.54,0.83,1.36,0.75
 "Baltimore city, MD",2024,Household income,county_interviews,5.12,193,0.54,0.83,1.33,0.78
 "Philadelphia, PA",2015,Household income,county_interviews,6.79,374,0.67,0.94,1.44,0.84
+"Philadelphia, PA",2019,Household income,county_interviews,5.98,374,0.63,0.88,1.39,0.81
+"Philadelphia, PA",2022,Household income,county_interviews,4.42,381,0.51,0.8,1.4,0.78
 "Philadelphia, PA",2024,Household income,county_interviews,3.91,373,0.53,0.79,1.4,0.75
 "Richmond city, VA",2015,Household income,county_interviews,8.25,65,0.75,1.06,1.55,0.84
+"Richmond city, VA",2019,Household income,county_interviews,7.79,65,0.64,1,1.49,0.85
+"Richmond city, VA",2022,Household income,county_interviews,6.1,74,0.59,0.83,1.3,0.86
 "Richmond city, VA",2024,Household income,county_interviews,5.5,71,0.56,0.75,1.25,0.79
+"Baltimore County, MD",2015,Household income,nominal_12.5,12.5,210,0.51,0.77,1.3,0.72
+"Baltimore County, MD",2019,Household income,nominal_12.5,12.5,208,0.45,0.77,1.23,0.67
+"Baltimore County, MD",2022,Household income,nominal_12.5,12.5,210,0.34,0.57,0.94,0.72
+"Baltimore County, MD",2024,Household income,nominal_12.5,12.5,206,0.3,0.52,0.86,0.7
 "Baltimore city, MD",2015,Household income,nominal_12.5,12.5,197,0.54,0.72,1.12,0.83
+"Baltimore city, MD",2019,Household income,nominal_12.5,12.5,197,0.47,0.68,1.03,0.83
+"Baltimore city, MD",2022,Household income,nominal_12.5,12.5,194,0.31,0.55,0.85,0.74
 "Baltimore city, MD",2024,Household income,nominal_12.5,12.5,194,0.31,0.51,0.83,0.8
 "Philadelphia, PA",2015,Household income,nominal_12.5,12.5,374,0.47,0.67,1,0.85
+"Philadelphia, PA",2019,Household income,nominal_12.5,12.5,374,0.42,0.59,0.93,0.84
+"Philadelphia, PA",2022,Household income,nominal_12.5,12.5,381,0.27,0.45,0.74,0.76
 "Philadelphia, PA",2024,Household income,nominal_12.5,12.5,374,0.25,0.42,0.7,0.73
 "Richmond city, VA",2015,Household income,nominal_12.5,12.5,65,0.58,0.84,1.18,0.85
+"Richmond city, VA",2019,Household income,nominal_12.5,12.5,65,0.51,0.76,1.11,0.85
+"Richmond city, VA",2022,Household income,nominal_12.5,12.5,74,0.39,0.57,0.82,0.85
 "Richmond city, VA",2024,Household income,nominal_12.5,12.5,72,0.34,0.51,0.78,0.8
+"Baltimore County, MD",2015,"Median age, total",county_initial,11.37,211,0.51,0.82,1.32,0.69
+"Baltimore County, MD",2019,"Median age, total",county_initial,11.34,211,0.49,0.77,1.35,0.68
+"Baltimore County, MD",2022,"Median age, total",county_initial,10.32,217,0.39,0.62,1.06,0.73
+"Baltimore County, MD",2024,"Median age, total",county_initial,10.05,217,0.37,0.58,0.97,0.7
 "Baltimore city, MD",2015,"Median age, total",county_initial,14.4,199,0.38,0.58,0.81,0.87
+"Baltimore city, MD",2019,"Median age, total",county_initial,14.61,199,0.36,0.55,0.87,0.85
+"Baltimore city, MD",2022,"Median age, total",county_initial,13.65,198,0.31,0.47,0.79,0.83
 "Baltimore city, MD",2024,"Median age, total",county_initial,12.77,199,0.26,0.46,0.69,0.82
 "Philadelphia, PA",2015,"Median age, total",county_initial,11.59,376,0.42,0.6,0.95,0.85
+"Philadelphia, PA",2019,"Median age, total",county_initial,11.42,376,0.38,0.58,0.96,0.82
+"Philadelphia, PA",2022,"Median age, total",county_initial,10.21,391,0.29,0.49,0.8,0.79
 "Philadelphia, PA",2024,"Median age, total",county_initial,9.71,391,0.27,0.46,0.79,0.82
 "Richmond city, VA",2015,"Median age, total",county_initial,13.17,66,0.44,0.67,1.02,0.88
+"Richmond city, VA",2019,"Median age, total",county_initial,13.19,66,0.34,0.58,0.95,0.84
+"Richmond city, VA",2022,"Median age, total",county_initial,11.52,75,0.3,0.51,0.96,0.75
 "Richmond city, VA",2024,"Median age, total",county_initial,11.18,75,0.31,0.53,0.93,0.82
+"Baltimore County, MD",2015,"Median age, total",county_interviews,7.98,211,0.62,1,1.64,0.69
+"Baltimore County, MD",2019,"Median age, total",county_interviews,7.45,211,0.63,0.99,1.71,0.67
+"Baltimore County, MD",2022,"Median age, total",county_interviews,5.94,217,0.53,0.81,1.49,0.72
+"Baltimore County, MD",2024,"Median age, total",county_interviews,5.52,217,0.51,0.82,1.34,0.69
 "Baltimore city, MD",2015,"Median age, total",county_interviews,7.97,199,0.54,0.81,1.15,0.87
+"Baltimore city, MD",2019,"Median age, total",county_interviews,7.31,199,0.54,0.81,1.26,0.85
+"Baltimore city, MD",2022,"Median age, total",county_interviews,5.8,198,0.49,0.77,1.25,0.83
 "Baltimore city, MD",2024,"Median age, total",county_interviews,5.12,199,0.45,0.77,1.14,0.82
 "Philadelphia, PA",2015,"Median age, total",county_interviews,6.79,376,0.57,0.82,1.27,0.85
+"Philadelphia, PA",2019,"Median age, total",county_interviews,5.98,376,0.55,0.83,1.37,0.82
+"Philadelphia, PA",2022,"Median age, total",county_interviews,4.42,391,0.45,0.77,1.27,0.8
 "Philadelphia, PA",2024,"Median age, total",county_interviews,3.91,391,0.47,0.77,1.32,0.83
 "Richmond city, VA",2015,"Median age, total",county_interviews,8.25,66,0.57,0.88,1.29,0.88
+"Richmond city, VA",2019,"Median age, total",county_interviews,7.79,66,0.49,0.8,1.3,0.84
+"Richmond city, VA",2022,"Median age, total",county_interviews,6.1,75,0.45,0.77,1.41,0.75
 "Richmond city, VA",2024,"Median age, total",county_interviews,5.5,75,0.49,0.76,1.4,0.81
+"Baltimore County, MD",2015,"Median age, total",nominal_12.5,12.5,211,0.48,0.77,1.24,0.69
+"Baltimore County, MD",2019,"Median age, total",nominal_12.5,12.5,211,0.47,0.73,1.27,0.68
+"Baltimore County, MD",2022,"Median age, total",nominal_12.5,12.5,217,0.35,0.56,0.95,0.73
+"Baltimore County, MD",2024,"Median age, total",nominal_12.5,12.5,217,0.32,0.51,0.87,0.7
 "Baltimore city, MD",2015,"Median age, total",nominal_12.5,12.5,199,0.42,0.64,0.88,0.87
+"Baltimore city, MD",2019,"Median age, total",nominal_12.5,12.5,199,0.39,0.61,0.95,0.85
+"Baltimore city, MD",2022,"Median age, total",nominal_12.5,12.5,198,0.32,0.5,0.83,0.83
 "Baltimore city, MD",2024,"Median age, total",nominal_12.5,12.5,199,0.26,0.47,0.7,0.82
 "Philadelphia, PA",2015,"Median age, total",nominal_12.5,12.5,376,0.4,0.58,0.91,0.85
+"Philadelphia, PA",2019,"Median age, total",nominal_12.5,12.5,376,0.37,0.55,0.91,0.82
+"Philadelphia, PA",2022,"Median age, total",nominal_12.5,12.5,391,0.26,0.44,0.71,0.79
 "Philadelphia, PA",2024,"Median age, total",nominal_12.5,12.5,391,0.24,0.4,0.69,0.82
 "Richmond city, VA",2015,"Median age, total",nominal_12.5,12.5,66,0.45,0.69,1.05,0.88
+"Richmond city, VA",2019,"Median age, total",nominal_12.5,12.5,66,0.35,0.6,0.98,0.84
+"Richmond city, VA",2022,"Median age, total",nominal_12.5,12.5,75,0.28,0.49,0.91,0.75
 "Richmond city, VA",2024,"Median age, total",nominal_12.5,12.5,75,0.29,0.5,0.87,0.82
