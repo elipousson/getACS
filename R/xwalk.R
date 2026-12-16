@@ -975,12 +975,46 @@ lookup_universe_weights <- function(
   check_data_frame(universe_weights, call = call)
   check_has_name(universe_weights, c("universe", "weight"), call = call)
 
-  clean_universe <- function(x) tolower(trimws(x))
+  clean_universe <- function(x) tolower(stringr::str_squish(x))
+  table_universe <- clean_universe(universe_weights[["universe"]])
 
   row_weight <- universe_weights[["weight"]][match(
     clean_universe(data[["universe"]]),
-    clean_universe(universe_weights[["universe"]])
+    table_universe
   )]
+
+  # Race iterations ("Households with a householder who is White alone") use
+  # the weight of the universe without the race group ("households")
+  base_universe <- strip_race_iteration(data[["universe"]])
+  use_base <- is.na(row_weight) & !is.na(base_universe)
+  row_weight[use_base] <- universe_weights[["weight"]][match(
+    base_universe[use_base],
+    table_universe
+  )]
+
+  fallback <- is.na(row_weight) & !is.na(base_universe)
+
+  if (any(fallback)) {
+    is_housing <- stringr::str_detect(
+      data[["universe"]][fallback],
+      stringr::regex(
+        "householder|households|housing units|famil",
+        ignore_case = TRUE
+      )
+    )
+    row_weight[fallback] <- ifelse(is_housing, "housing", "population")
+
+    fallback_universe <- unique(data[["universe"]][fallback])
+    cli::cli_inform(
+      c(
+        "{cli::qty(fallback_universe)}{?A/Some} race-iteration universe{?s}
+        {?has/have} no weight in {.arg universe_weights}, so the weight is
+        {.val housing} for a universe about householders or housing units and
+        {.val population} for others:",
+        "*" = "{.val {fallback_universe}}"
+      )
+    )
+  }
 
   if (anyNA(row_weight)) {
     missing_universe <- unique(data[["universe"]][is.na(row_weight)])
@@ -1015,6 +1049,42 @@ lookup_universe_weights <- function(
   row_weight
 }
 
+#' Remove the race or ethnicity group from a race-iteration universe
+#'
+#' @param universe Character vector of table universes, such as "Households
+#'   with a householder who is White alone" or "Black or African American alone
+#'   population 25 years and over".
+#' @returns A lower case character vector of universes without the group
+#'   ("households", "population 25 years and over"), `NA` where `universe`
+#'   doesn't name a group in [race_iteration].
+#' @noRd
+strip_race_iteration <- function(universe) {
+  groups <- race_iteration[["group"]]
+  # Longest first so "White alone, not Hispanic or Latino" is removed whole,
+  # not as "White alone" with ", not Hispanic or Latino" left over
+  groups <- groups[order(nchar(groups), decreasing = TRUE)]
+  race <- paste0("(", paste(groups, collapse = "|"), ")")
+  race_regex <- \(pattern) stringr::regex(pattern, ignore_case = TRUE)
+
+  has_race <- stringr::str_detect(universe, race_regex(race))
+
+  base <- stringr::str_remove_all(
+    universe,
+    race_regex(paste0("\\s+(with a householder who is|who are)\\s+", race))
+  )
+  # "Grandparents (White alone) living with ..."
+  base <- stringr::str_remove_all(base, race_regex(paste0("\\(", race, "\\)")))
+  # "White alone population ...", "White alone, population 3 years and over"
+  base <- stringr::str_remove_all(base, race_regex(paste0(race, ",?")))
+  base <- tolower(stringr::str_squish(base))
+
+  # "People who are White alone", "White alone, not Hispanic or Latino
+  # population"
+  base[base %in% c("people", "population")] <- "total population"
+  base[!has_race] <- NA_character_
+  base
+}
+
 #' Weights for each table universe
 #'
 #' [acs_universe_weights()] returns the weight to use when interpolating
@@ -1025,10 +1095,15 @@ lookup_universe_weights <- function(
 #' "perc_HOUSING20", population = "perc_POP20")`.
 #'
 #' The table covers the universes of the tables used in the Baltimore
-#' neighborhood profiles. Universes of other tables (including race and
-#' ethnicity iterations such as "White alone population") are not included so
-#' [use_area_xwalk()] errors until you add them. Use `universe_weights` in
-#' [use_area_xwalk()] to supply a different table. A few universes use the
+#' neighborhood profiles and the universes of the race and ethnicity
+#' iterations of tables (such as B19001A to B19001I), without the race or
+#' ethnicity group. [use_area_xwalk()] looks up a race-iteration universe such
+#' as "Households with a householder who is White alone" as "households" if it
+#' has no row of its own. If that has no row either, it uses the housing weight
+#' for universes about householders, households, families, or housing units
+#' and the population weight for others, with a message. Other universes that
+#' are not in the table are an error until you add them. Use
+#' `universe_weights` in [use_area_xwalk()] to supply a different table. A few universes use the
 #' housing weight although they describe people, such as population in
 #' households, so averages derived from those counts and household counts
 #' share a basis (see [replace_acs_averages()]).

@@ -236,3 +236,96 @@ test_that("use_area_xwalk() gives weighted means an NA margin of error", {
   msgs <- testthat::capture_messages(run_means(TRUE))
   expect_false(any(grepl("Margins of error are NA", msgs)))
 })
+
+test_that("strip_race_iteration() removes the race or ethnicity group", {
+  expect_identical(
+    strip_race_iteration(c(
+      "Households with a householder who is White alone",
+      "White alone, not Hispanic or Latino population",
+      "People who are Black or African American alone",
+      "Population in households who are Asian alone",
+      "Civilian employed Two or more races population 16 years and over",
+      "Grandparents (Hispanic or Latino) living with own grandchildren under 18 years",
+      "Some other race alone, population 3 years and over",
+      "Households"
+    )),
+    c(
+      "households",
+      "total population",
+      "total population",
+      "population in households",
+      "civilian employed population 16 years and over",
+      "grandparents living with own grandchildren under 18 years",
+      "population 3 years and over",
+      NA
+    )
+  )
+})
+
+test_that("use_area_xwalk() weights race-iteration tables by their base universe", {
+  race_data <- data.frame(
+    GEOID = rep(c("A", "B"), each = 2),
+    variable = rep(c("B19001B_001", "B01001H_001"), 2),
+    universe = rep(
+      c(
+        "Households with a householder who is Black or African American alone",
+        "White alone, not Hispanic or Latino population"
+      ),
+      2
+    ),
+    estimate = c(10, 10, 20, 20),
+    moe = c(1, 1, 1, 1)
+  )
+
+  out <- run_weights(race_data, weight_col = weights)
+  out <- out[order(out$variable), ]
+
+  # Housing: 10 * 1 + 20 * 0.5; population: 10 * 1 + 20 * 0.1
+  expect_identical(out$weight, c("population", "housing"))
+  expect_equal(out$estimate, c(12, 20))
+
+  # A row for the full race-iteration universe overrides the base universe
+  override <- rbind(
+    acs_universe_weights()[c("universe", "weight")],
+    data.frame(
+      universe = "households with a householder who is black or african american alone",
+      weight = "population"
+    )
+  )
+  out <- run_weights(race_data, weight_col = weights, universe_weights = override)
+  expect_identical(sort(unique(out$weight)), "population")
+
+  # Base universe missing from the table: fall back with a message
+  only_population <- data.frame(universe = "total population", weight = "population")
+  expect_snapshot(
+    out <- use_area_xwalk(
+      race_data,
+      weight_xwalk,
+      name_col = "name",
+      perc = FALSE,
+      digits = 2,
+      weight_col = weights,
+      universe_weights = only_population
+    ) |>
+      suppressMessages(classes = "cliMessage")
+  )
+  expect_identical(
+    out$weight[out$variable == "B19001B_001"],
+    "housing"
+  )
+
+  # Universes that name no race group still error
+  expect_error(
+    run_weights(
+      data.frame(
+        GEOID = "A",
+        variable = "B99999_001",
+        universe = "Veterans",
+        estimate = 1,
+        moe = 1
+      ),
+      weight_col = weights
+    ),
+    "no weight"
+  )
+})

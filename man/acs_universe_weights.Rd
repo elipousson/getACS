@@ -19,10 +19,15 @@ population universe. Pass the names of the weights as the names of
 }
 \details{
 The table covers the universes of the tables used in the Baltimore
-neighborhood profiles. Universes of other tables (including race and
-ethnicity iterations such as "White alone population") are not included so
-\code{\link[=use_area_xwalk]{use_area_xwalk()}} errors until you add them. Use \code{universe_weights} in
-\code{\link[=use_area_xwalk]{use_area_xwalk()}} to supply a different table. A few universes use the
+neighborhood profiles and the universes of the race and ethnicity
+iterations of tables (such as B19001A to B19001I), without the race or
+ethnicity group. \code{\link[=use_area_xwalk]{use_area_xwalk()}} looks up a race-iteration universe such
+as "Households with a householder who is White alone" as "households" if it
+has no row of its own. If that has no row either, it uses the housing weight
+for universes about householders, households, families, or housing units
+and the population weight for others, with a message. Other universes that
+are not in the table are an error until you add them. Use
+\code{universe_weights} in \code{\link[=use_area_xwalk]{use_area_xwalk()}} to supply a different table. A few universes use the
 housing weight although they describe people, such as population in
 households, so averages derived from those counts and household counts
 share a basis (see \code{\link[=replace_acs_averages]{replace_acs_averages()}}).

@@ -1,5 +1,6 @@
 # getACS (development)
 
+* `use_area_xwalk()` with a named `weight_col` now handles the race and ethnicity iterations of tables (such as B19001A to B19001I). A universe such as "Households with a householder who is White alone" uses the weight of "households" unless `universe_weights` has a row for it; if neither has a row, it uses the housing weight for universes about householders or housing units and the population weight for others, with a message. `acs_universe_weights()` adds the 10 universes these tables need (2026-12-16).
 * `use_area_xwalk()` returns an `NA` margin of error for weighted means (`extensive = FALSE`) and says so in a message pointing to `replace_acs_medians()`. Before, the `moe` column was dropped when every row was a weighted mean (2026-12-16).
 * The default ACS `year` is now 2024 (was 2022) and comes from the new `acs_default_year()`, which reads the `getACS.year` option. Use `options(getACS.year = 2022)` to keep the previous default (2026-12-16).
 * `acs_survey_ts()` and `get_acs_ts()` gain `by`, the number of years between the years returned or downloaded. The default (`NULL`) is the length of the survey, as before; `by = 1` gives every year, including overlapping 5-year estimates (2026-12-16).
