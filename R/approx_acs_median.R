@@ -394,9 +394,7 @@ get_acs_sample_size <- function(
     housing_units = "B25001_001"
   )
 
-  # Signal the error from tidycensus without the "In index: 1" wrapper from
-  # `map()`: https://purrr.tidyverse.org/reference/purrr_error_indexed.html
-  sample_size <- withCallingHandlers(
+  sample_size <- with_purrr_parent_error(
     purrr::map(
       year,
       \(year_i) {
@@ -426,10 +424,7 @@ get_acs_sample_size <- function(
           final_interviews = data[["final_interviews"]]
         )
       }
-    ),
-    purrr_error_indexed = function(err) {
-      rlang::cnd_signal(err$parent)
-    }
+    )
   )
 
   sample_size <- purrr::list_rbind(sample_size)

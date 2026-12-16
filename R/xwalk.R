@@ -377,23 +377,25 @@ make_area_xwalk <- function(
   )
 
   # Loop over weight_col values
-  area_xwalk_list <- purrr::map(
-    weight_col,
-    \(wcol) {
-      cli::cli_progress_step(
-        "Summarizing {wcol} by {tract_col} and {name_col}"
-      )
+  area_xwalk_list <- with_purrr_parent_error(
+    purrr::map(
+      weight_col,
+      \(wcol) {
+        cli::cli_progress_step(
+          "Summarizing {wcol} by {tract_col} and {name_col}"
+        )
 
-      summarise_area_weight(
-        area_blocks = block_assignment$area_blocks,
-        denominator_blocks = block_assignment$denominator_blocks,
-        name_col = name_col,
-        weight_col = wcol,
-        geoid_col = geoid_col,
-        tract_col = tract_col,
-        digits = digits
-      )
-    }
+        summarise_area_weight(
+          area_blocks = block_assignment$area_blocks,
+          denominator_blocks = block_assignment$denominator_blocks,
+          name_col = name_col,
+          weight_col = wcol,
+          geoid_col = geoid_col,
+          tract_col = tract_col,
+          digits = digits
+        )
+      }
+    )
   )
 
   if (length(area_xwalk_list) > 1) {

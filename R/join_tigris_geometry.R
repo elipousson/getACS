@@ -78,22 +78,24 @@ join_tigris_geometry <- function(
     geometry_params <- vctrs::data_frame(!!!geometry_params)
   }
 
-  tigris_data <- purrr::pmap(
-    geometry_params,
-    \(geography, state, county) {
-      switch(
-        geography,
-        "block" = tigris::blocks(state = state, county = county, ...),
-        "block group" = tigris::block_groups(
-          state = state,
-          county = county,
-          ...
-        ),
-        "tract" = tigris::tracts(state = state, county = county, ...),
-        "county" = tigris::counties(state = state, ...),
-        "state" = tigris::states(...)
-      )
-    }
+  tigris_data <- with_purrr_parent_error(
+    purrr::pmap(
+      geometry_params,
+      \(geography, state, county) {
+        switch(
+          geography,
+          "block" = tigris::blocks(state = state, county = county, ...),
+          "block group" = tigris::block_groups(
+            state = state,
+            county = county,
+            ...
+          ),
+          "tract" = tigris::tracts(state = state, county = county, ...),
+          "county" = tigris::counties(state = state, ...),
+          "state" = tigris::states(...)
+        )
+      }
+    )
   )
 
   tigris_data <- set_names(tigris_data, geometry_params[["geography"]])

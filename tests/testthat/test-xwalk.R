@@ -32,6 +32,27 @@ test_that("xwalk functions work", {
   )
 })
 
+test_that("make_area_xwalk() reports errors without the map() wrapper", {
+  skip_if_not_installed("sf")
+
+  block_xwalk <- readRDS(test_path("fixtures", "xwalk-block_xwalk.rds"))
+  area <- sf::st_buffer(block_xwalk[1, ], dist = 10000) |>
+    dplyr::mutate(NAME = "Area name") |>
+    dplyr::select(NAME)
+
+  local_mocked_bindings(
+    summarise_area_weight = function(...) {
+      cli::cli_abort("Bad weight.", class = "getACS_test_error")
+    }
+  )
+
+  err <- expect_error(
+    suppressMessages(make_area_xwalk(area = area, block_xwalk = block_xwalk)),
+    class = "getACS_test_error"
+  )
+  expect_false(inherits(err, "purrr_error_indexed"))
+})
+
 test_that("summarise_weighted_sum() tests zero estimates per row, not on the rounded total", {
   # Weighted estimates 0.2 and 0.2 round to a total of 0 at digits = 0, yet
   # neither row is a zero estimate, so MOEs 30 and 40 must combine to 50, not

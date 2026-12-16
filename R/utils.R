@@ -203,3 +203,23 @@ fct_recode_with_list <- function(
 
   forcats::fct_inorder(x, ordered = ordered)
 }
+
+#' Signal the error from a purrr map function without its index wrapper
+#'
+#' `map()`, `map2()` and `pmap()` wrap an error from `.f` in a
+#' `purrr_error_indexed` error ("Error in `map()`: In index: 1. Caused by
+#' error: ..."), so the real cause comes last. [with_purrr_parent_error()]
+#' signals the original error instead. It uses [withCallingHandlers()], not
+#' [tryCatch()], so the backtrace still reaches the original error:
+#' <https://purrr.tidyverse.org/reference/purrr_error_indexed.html>
+#'
+#' @param expr A call to a purrr map function.
+#' @noRd
+with_purrr_parent_error <- function(expr) {
+  withCallingHandlers(
+    expr,
+    purrr_error_indexed = function(err) {
+      rlang::cnd_signal(err$parent)
+    }
+  )
+}

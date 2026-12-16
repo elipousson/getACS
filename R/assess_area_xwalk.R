@@ -187,46 +187,48 @@ assess_area_xwalk <- function(
   blocks <- sf::st_drop_geometry(blocks)
   nchar_unit <- c("county" = 5, "tract" = 11, "block group" = 12)
 
-  assessment <- purrr::map(
-    geography,
-    \(geo) {
-      n <- nchar_unit[[geo]]
-      # Weight of each whole unit, from every block in block_xwalk
-      unit_weight <- tapply(
-        blocks[[".weight"]],
-        substr(blocks[[".block"]], 1, n),
-        sum
-      )
+  assessment <- with_purrr_parent_error(
+    purrr::map(
+      geography,
+      \(geo) {
+        n <- nchar_unit[[geo]]
+        # Weight of each whole unit, from every block in block_xwalk
+        unit_weight <- tapply(
+          blocks[[".weight"]],
+          substr(blocks[[".block"]], 1, n),
+          sum
+        )
 
-      area_units <- dplyr::summarise(
-        dplyr::mutate(area_blocks, .unit = substr(.data[[".block"]], 1, n)),
-        .area_weight = sum(.data[[".area_weight"]]),
-        .by = all_of(c(name_col, ".unit"))
-      )
+        area_units <- dplyr::summarise(
+          dplyr::mutate(area_blocks, .unit = substr(.data[[".block"]], 1, n)),
+          .area_weight = sum(.data[[".area_weight"]]),
+          .by = all_of(c(name_col, ".unit"))
+        )
 
-      area_units[[".unit_share"]] <- pmin(
-        area_units[[".area_weight"]] /
-          unname(unit_weight[area_units[[".unit"]]]),
-        1
-      )
-      area_units[[".partial"]] <- area_units[[".unit_share"]] < whole_share
+        area_units[[".unit_share"]] <- pmin(
+          area_units[[".area_weight"]] /
+            unname(unit_weight[area_units[[".unit"]]]),
+          1
+        )
+        area_units[[".partial"]] <- area_units[[".unit_share"]] < whole_share
 
-      area_units <- dplyr::summarise(
-        area_units,
-        weight = sum(.data[[".area_weight"]]),
-        n_units = dplyr::n(),
-        n_partial = sum(.data[[".partial"]]),
-        exposure = sum(.data[[".area_weight"]][.data[[".partial"]]]) /
-          sum(.data[[".area_weight"]]),
-        unit_share = sum(.data[[".area_weight"]] * .data[[".unit_share"]]) /
-          sum(.data[[".area_weight"]]),
-        .by = all_of(name_col)
-      )
+        area_units <- dplyr::summarise(
+          area_units,
+          weight = sum(.data[[".area_weight"]]),
+          n_units = dplyr::n(),
+          n_partial = sum(.data[[".partial"]]),
+          exposure = sum(.data[[".area_weight"]][.data[[".partial"]]]) /
+            sum(.data[[".area_weight"]]),
+          unit_share = sum(.data[[".area_weight"]] * .data[[".unit_share"]]) /
+            sum(.data[[".area_weight"]]),
+          .by = all_of(name_col)
+        )
 
-      area_units[["geography"]] <- geo
-      area_units[["available"]] <- available[[geo]]
-      area_units
-    }
+        area_units[["geography"]] <- geo
+        area_units[["available"]] <- available[[geo]]
+        area_units
+      }
+    )
   )
 
   assessment <- purrr::list_rbind(assessment)

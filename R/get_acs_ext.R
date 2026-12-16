@@ -474,10 +474,7 @@ get_acs_geographies <- function(
   geography <- unique(geography)
   tidy_output_params(..., call = call)
 
-  # Signal the error from `get_acs_geography()` without the "In index: 1"
-  # wrapper from `map()`; withCallingHandlers() keeps the backtrace:
-  # https://purrr.tidyverse.org/reference/purrr_error_indexed.html
-  acs_data <- withCallingHandlers(
+  acs_data <- with_purrr_parent_error(
     map(
       seq_along(geography),
       function(i) {
@@ -501,10 +498,7 @@ get_acs_geographies <- function(
           call = call
         )
       }
-    ),
-    purrr_error_indexed = function(err) {
-      rlang::cnd_signal(err$parent)
-    }
+    )
   )
 
   acs_data <- list_rbind(acs_data)

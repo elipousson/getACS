@@ -25,21 +25,25 @@ load_decennial_vars <- function(
 
   if (length(dataset) > 1) {
     if (length(year) == 1) {
-      var_list <- purrr::map(
-        dataset,
-        \(x) {
-          load_decennial_vars(year, x, quiet = quiet)
-        }
+      var_list <- with_purrr_parent_error(
+        purrr::map(
+          dataset,
+          \(x) {
+            load_decennial_vars(year, x, quiet = quiet)
+          }
+        )
       )
     } else {
       params <- vctrs::vec_recycle_common(year = year, dataset = dataset)
 
-      var_list <- purrr::map2(
-        params[["dataset"]],
-        params[["year"]],
-        \(x, y) {
-          load_decennial_vars(y, x, quiet = quiet)
-        }
+      var_list <- with_purrr_parent_error(
+        purrr::map2(
+          params[["dataset"]],
+          params[["year"]],
+          \(x, y) {
+            load_decennial_vars(y, x, quiet = quiet)
+          }
+        )
       )
     }
 
@@ -52,35 +56,37 @@ load_decennial_vars <- function(
     quiet = quiet
   )
 
-  var_list <- purrr::map(
-    rlang::set_names(year, year),
-    \(x, ...) {
-      x_dataset <- "sf1"
-      if (x == 2020) {
-        x_dataset <- "pl"
-      }
+  var_list <- with_purrr_parent_error(
+    purrr::map(
+      rlang::set_names(year, year),
+      \(x, ...) {
+        x_dataset <- "sf1"
+        if (x == 2020) {
+          x_dataset <- "pl"
+        }
 
-      x_dataset <- dataset %||% x_dataset
+        x_dataset <- dataset %||% x_dataset
 
-      df <- possibly_load_variables(
-        year = x,
-        dataset = x_dataset
-      )
-
-      if (isFALSE(df)) {
-        return(NULL)
-      }
-
-      df <- df |>
-        dplyr::mutate(
-          dataset = x_dataset,
-          year = as.character(x)
+        df <- possibly_load_variables(
+          year = x,
+          dataset = x_dataset
         )
 
-      x_dataset <- NULL
+        if (isFALSE(df)) {
+          return(NULL)
+        }
 
-      df
-    }
+        df <- df |>
+          dplyr::mutate(
+            dataset = x_dataset,
+            year = as.character(x)
+          )
+
+        x_dataset <- NULL
+
+        df
+      }
+    )
   )
 
   var_list <- vctrs::list_drop_empty(var_list)
