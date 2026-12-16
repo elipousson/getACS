@@ -196,8 +196,12 @@ make_block_xwalk <- function(
 #'   set to a projected CRS if input area data is in a geographic CRS.
 #' @param make_valid Default `TRUE`. If `TRUE`, apply [sf::st_make_valid()] to
 #'   the input area geometry, to any sf or sfc object passed to the `erase`
-#'   parameter, and to `block_xwalk` when erasing geometry from it. If this has any unexpected results, set `make_valid = FALSE` and
-#'   prepare any invalid geometry before passing to this function.
+#'   parameter, and to invalid blocks in `block_xwalk` (with a message giving
+#'   the number repaired). Invalid blocks can give wrong areas and
+#'   intersections, so their weights can be too low or too high. If `FALSE`,
+#'   invalid blocks are left as they are with a warning. If repairing has any
+#'   unexpected results, set `make_valid = FALSE` and prepare any invalid
+#'   geometry before passing to this function.
 #' @param overlap One of "error" (default), "warn", "ignore", or "all". If more
 #'   than `overlap_tolerance` of the total area is covered by more than one
 #'   feature in `area`, "error" and "warn" report the overlap and "ignore"

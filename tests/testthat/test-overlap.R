@@ -394,3 +394,57 @@ test_that("min_weight_share is validated", {
 
   expect_error(run_xwalk(areas, min_weight_share = 2), "min_weight_share")
 })
+
+test_that("check_block_geometry() repairs only invalid blocks or warns", {
+  skip_if_not_installed("sf")
+
+  blocks <- make_blocks()
+  # Self-intersecting "bowtie" in the first block: st_area() gives 0
+  bowtie <- sf::st_polygon(list(rbind(
+    c(0, 0), c(1, 1), c(1, 0), c(0, 1), c(0, 0)
+  )))
+  sf::st_geometry(blocks)[[1]] <- bowtie
+  expect_false(sf::st_is_valid(blocks)[[1]])
+
+  expect_message(
+    repaired <- check_block_geometry(blocks),
+    "Repairing 1 invalid block geometry"
+  )
+  expect_true(all(sf::st_is_valid(repaired)))
+  expect_equal(as.numeric(sf::st_area(repaired))[[1]], 0.5)
+  # Valid blocks are unchanged
+  expect_identical(
+    sf::st_geometry(repaired)[2:4],
+    sf::st_geometry(blocks)[2:4]
+  )
+
+  expect_snapshot(
+    unrepaired <- check_block_geometry(blocks, make_valid = FALSE)
+  )
+  expect_identical(unrepaired, blocks)
+
+  expect_no_message(check_block_geometry(make_blocks()))
+})
+
+test_that("make_area_xwalk() repairs invalid blocks before assigning them", {
+  skip_if_not_installed("sf")
+
+  blocks <- make_blocks()
+  sf::st_geometry(blocks)[[1]] <- sf::st_polygon(list(rbind(
+    c(0, 0), c(1, 1), c(1, 0), c(0, 1), c(0, 0)
+  )))
+
+  expect_message(
+    xwalk <- make_area_xwalk(
+      make_areas(c(0, 2)),
+      block_xwalk = blocks,
+      weight_col = "HOUSING20"
+    ),
+    "Repairing 1 invalid block geometry"
+  )
+  expect_equal(sum(xwalk$perc_HOUSING20), 1)
+
+  # Unrepaired (make_valid = FALSE), the bowtie makes the GEOS intersection
+  # fail after the warning from check_block_geometry() (tested above); sf's
+  # error handler then errors again, so that path isn't tested here.
+})

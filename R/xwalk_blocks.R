@@ -42,6 +42,12 @@ assign_blocks_to_areas <- function(
   placement <- arg_match(placement, error_call = call)
   split <- placement == "split"
 
+  block_xwalk <- check_block_geometry(
+    block_xwalk,
+    make_valid = make_valid,
+    call = call
+  )
+
   block_xwalk[[".row"]] <- seq_len(nrow(block_xwalk))
   block_geometry <- sf::st_geometry(block_xwalk)
 
@@ -342,4 +348,54 @@ summarise_area_weight <- function(
     ),
     .tract_weight = NULL
   )
+}
+
+#' Repair or flag invalid block geometry
+#'
+#' Invalid blocks (such as self-intersecting polygons) can give wrong areas,
+#' intersections, and points, so their weights can be too low or too high.
+#' With `make_valid = TRUE` only the invalid blocks are repaired.
+#'
+#' @param block_xwalk A sf object of blocks.
+#' @param make_valid If `TRUE`, repair invalid blocks with
+#'   [sf::st_make_valid()] and say how many. If `FALSE`, warn instead.
+#' @returns `block_xwalk`, with invalid geometry repaired if `make_valid` is
+#'   `TRUE`.
+#' @noRd
+check_block_geometry <- function(
+  block_xwalk,
+  make_valid = TRUE,
+  call = caller_env()
+) {
+  is_valid <- sf::st_is_valid(block_xwalk)
+  # st_is_valid() is NA for geometry it can't check (corrupt geometry)
+  invalid <- is.na(is_valid) | !is_valid
+  n_invalid <- sum(invalid)
+
+  if (n_invalid == 0) {
+    return(block_xwalk)
+  }
+
+  if (!make_valid) {
+    cli::cli_warn(
+      c(
+        "{.arg block_xwalk} has {n_invalid} invalid block geometr{?y/ies}.",
+        "i" = "Their weights can be too low or too high. Set {.code make_valid
+        = TRUE} or repair them with {.fn sf::st_make_valid} first."
+      ),
+      call = call
+    )
+    return(block_xwalk)
+  }
+
+  cli::cli_inform(
+    "Repairing {n_invalid} invalid block geometr{?y/ies} in {.arg block_xwalk}
+    with {.fn sf::st_make_valid}."
+  )
+
+  geometry <- sf::st_geometry(block_xwalk)
+  geometry[invalid] <- sf::st_make_valid(geometry[invalid])
+  sf::st_geometry(block_xwalk) <- geometry
+
+  block_xwalk
 }

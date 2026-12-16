@@ -90,8 +90,12 @@ set to a projected CRS if input area data is in a geographic CRS.}
 
 \item{make_valid}{Default \code{TRUE}. If \code{TRUE}, apply \code{\link[sf:st_make_valid]{sf::st_make_valid()}} to
 the input area geometry, to any sf or sfc object passed to the \code{erase}
-parameter, and to \code{block_xwalk} when erasing geometry from it. If this has any unexpected results, set \code{make_valid = FALSE} and
-prepare any invalid geometry before passing to this function.}
+parameter, and to invalid blocks in \code{block_xwalk} (with a message giving
+the number repaired). Invalid blocks can give wrong areas and
+intersections, so their weights can be too low or too high. If \code{FALSE},
+invalid blocks are left as they are with a warning. If repairing has any
+unexpected results, set \code{make_valid = FALSE} and prepare any invalid
+geometry before passing to this function.}
 
 \item{...}{Passed to \code{\link[=make_block_xwalk]{make_block_xwalk()}}.}
 }
