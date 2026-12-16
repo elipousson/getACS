@@ -78,3 +78,8 @@ data from 2016 and 2011. Not all variables can be compared across different
 years and caution is recommended when using ACS data for time series
 analysis.
 }
+\details{
+A year that can't be downloaded (for example a year that isn't released
+yet) is skipped with a warning that includes the error. If no year can be
+downloaded, \code{\link[=get_acs_ts]{get_acs_ts()}} errors instead.
+}

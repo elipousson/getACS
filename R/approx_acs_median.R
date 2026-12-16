@@ -177,38 +177,76 @@ interp_quantile <- function(
 
 #' Parse bin bounds from ACS column titles
 #'
+#' [parse_acs_bin_bounds()] turns the column titles of a binned ACS table into
+#' the `lower` and `upper` bounds used by [approx_acs_median()]. Bins are
+#' intervals `[lower, upper)`. A closed range such as "$10,000 to $14,999"
+#' covers values up to the next value at the precision of its upper bound, so
+#' it becomes `[10000, 15000)`, "10.0 to 14.9 percent" becomes `[10, 15)`, and
+#' ".50 to .99" becomes `[0.5, 1)`.
+#'
 #' @param title Character vector of ACS column titles, for example "Less than
 #'   $10,000", "$10,000 to $14,999", "$200,000 or more", "5 to 9 years",
-#'   "20 years", "85 years and over".
+#'   "20 years", "85 years and over", "1.51 or more occupants per room".
 #' @returns A data frame with `lower` and `upper` columns. `upper` is `NA` for
 #'   open-ended top bins; `lower` is `-Inf` for open-ended bottom bins such as
 #'   "Built 1939 or earlier". Titles without numbers (totals) get `NA`.
-#' @noRd
+#' @examples
+#' parse_acs_bin_bounds(
+#'   c("Less than $10,000", "$10,000 to $14,999", "$200,000 or more")
+#' )
+#'
+#' parse_acs_bin_bounds(c("Under .50", ".50 to .99", "2.00 and over"))
+#' @export
 parse_acs_bin_bounds <- function(title) {
-  nums <- stringr::str_extract_all(
+  check_character(title)
+
+  # Numbers as text so the precision of each bound is kept; ".50" has no
+  # leading digit in ratio of income to poverty level tables
+  num_text <- stringr::str_extract_all(
     stringr::str_remove_all(title, ","),
-    "[0-9]+(\\.[0-9]+)?"
+    "[0-9]*\\.?[0-9]+"
   )
-  nums <- lapply(nums, as.numeric)
+  nums <- lapply(num_text, as.numeric)
   has_nums <- lengths(nums) > 0
 
-  # "Less than $10,000", "Under 5 years": [0, X)
+  # The open-ended phrase follows the number, with at most one word between
+  # ("85 years and over", "50.0 percent or more"), and may be followed by
+  # more words ("1.51 or more occupants per room")
+  after_number <- function(phrase) {
+    stringr::regex(
+      paste0("[0-9](\\s+[a-z]+)?\\s+(", phrase, ")\\b"),
+      ignore_case = TRUE
+    )
+  }
+
+  # "Less than $10,000", "Under 5 years", "Under .50": [0, X)
   is_less <- stringr::str_detect(
     title,
-    stringr::regex("^(less than|under)", ignore_case = TRUE)
+    stringr::regex("^(less than|under)\\b", ignore_case = TRUE)
   )
   # "$200,000 or more", "85 years and over", "Built 2020 or later": [X, Inf)
-  is_more <- stringr::str_detect(
-    title,
-    stringr::regex("(or more|and over|or later|\\+)$", ignore_case = TRUE)
-  )
-  # "Built 1939 or earlier": (-Inf, X]
-  is_earlier <- stringr::str_detect(
-    title,
-    stringr::regex("(or earlier|or less)$", ignore_case = TRUE)
-  )
+  is_more <- stringr::str_detect(title, after_number("or more|and over|or later")) |
+    stringr::str_detect(title, "\\+$")
+  # "Built 1939 or earlier", "0.50 or less occupants per room": (-Inf, X]
+  is_earlier <- stringr::str_detect(title, after_number("or earlier|or less"))
 
   first <- vapply(nums, \(x) if (length(x)) min(x) else NA_real_, numeric(1))
+
+  # A closed upper bound B covers values up to the next value at the precision
+  # of B: "$14,999" -> 15000, "14.9" -> 15, ".99" -> 1
+  next_after_last <- vapply(
+    num_text,
+    function(x) {
+      if (!length(x)) {
+        return(NA_real_)
+      }
+      last <- x[[which.max(as.numeric(x))]]
+      decimals <- nchar(stringr::str_extract(last, "(?<=\\.)[0-9]+"))
+      decimals <- if (is.na(decimals)) 0 else decimals
+      round(as.numeric(last) + 10^-decimals, decimals)
+    },
+    numeric(1)
+  )
   last <- vapply(nums, \(x) if (length(x)) max(x) else NA_real_, numeric(1))
 
   lower <- dplyr::case_when(
@@ -218,11 +256,10 @@ parse_acs_bin_bounds <- function(title) {
     .default = first
   )
 
-  # An integer valued closed range "A to B" (or "B or earlier") covers up to B + 1
   upper <- dplyr::case_when(
     !has_nums | is_more ~ NA_real_,
     is_less ~ last,
-    .default = last + 1
+    .default = next_after_last
   )
 
   data.frame(lower = lower, upper = upper)
@@ -230,15 +267,32 @@ parse_acs_bin_bounds <- function(title) {
 
 #' Approximate medians for each group of a long data frame of bin counts
 #'
+#' [approx_acs_median_by()] calls [approx_acs_median()] for each group of a
+#' long data frame with one row per group and bin, such as interpolated bin
+#' counts from [use_area_xwalk()] with bounds from [parse_acs_bin_bounds()].
+#' [replace_acs_medians()] uses it to replace median variables in ACS data.
+#'
 #' @param data Long data frame with one row per group and bin.
-#' @param .by Character vector of grouping columns.
+#' @param .by Character vector of grouping columns. Groups with missing values
+#'   in these columns are kept.
 #' @param n_col,lower_col,upper_col Columns with bin counts and bounds.
 #' @param sampling_percentage `NULL`, a single percentage, or one percentage
-#'   for each row of `data` (the first row of each group is used).
+#'   for each row of `data` (the first row of each group is used). Groups with
+#'   a missing percentage get no margin of error.
 #' @param ... Passed to [approx_acs_median()].
+#' @inheritParams rlang::args_error_context
 #' @returns One row per group with the `.by` columns and the
 #'   [approx_acs_median()] columns.
-#' @noRd
+#' @examples
+#' bins <- data.frame(
+#'   NAME = rep(c("Area A", "Area B"), each = 3),
+#'   estimate = c(10, 20, 10, 5, 5, 30),
+#'   lower = c(0, 10, 20),
+#'   upper = c(10, 20, 30)
+#' )
+#'
+#' approx_acs_median_by(bins, .by = "NAME", sampling_percentage = 12.5)
+#' @export
 approx_acs_median_by <- function(
   data,
   .by,
@@ -246,8 +300,24 @@ approx_acs_median_by <- function(
   lower_col = "lower",
   upper_col = "upper",
   sampling_percentage = NULL,
-  ...
+  ...,
+  call = caller_env()
 ) {
+  check_data_frame(data, call = call)
+  check_character(.by, call = call)
+  check_has_name(data, c(.by, n_col, lower_col, upper_col), call = call)
+
+  if (
+    !is.null(sampling_percentage) &&
+      !length(sampling_percentage) %in% c(1, nrow(data))
+  ) {
+    cli_abort(
+      "{.arg sampling_percentage} must have length 1 or {nrow(data)} (one value
+      for each row of {.arg data}), not {length(sampling_percentage)}.",
+      call = call
+    )
+  }
+
   if (length(sampling_percentage) == 1) {
     sampling_percentage <- rep(sampling_percentage, nrow(data))
   }
@@ -324,34 +394,41 @@ get_acs_sample_size <- function(
     housing_units = "B25001_001"
   )
 
-  sample_size <- purrr::map(
-    year,
-    \(year_i) {
-      data <- exec(
-        tidycensus::get_acs,
-        geography = geography,
-        variables = variables,
-        state = state,
-        county = county,
-        year = year_i,
-        survey = survey,
-        !!!dots
-      )
+  # Signal the error from tidycensus without the "In index: 1" wrapper from
+  # `map()`: https://purrr.tidyverse.org/reference/purrr_error_indexed.html
+  sample_size <- withCallingHandlers(
+    purrr::map(
+      year,
+      \(year_i) {
+        data <- exec(
+          tidycensus::get_acs,
+          geography = geography,
+          variables = variables,
+          state = state,
+          county = county,
+          year = year_i,
+          survey = survey,
+          !!!dots
+        )
 
-      data <- tidyr::pivot_wider(
-        data[c("GEOID", "NAME", "variable", "estimate")],
-        names_from = "variable",
-        values_from = "estimate"
-      )
+        data <- tidyr::pivot_wider(
+          data[c("GEOID", "NAME", "variable", "estimate")],
+          names_from = "variable",
+          values_from = "estimate"
+        )
 
-      tibble::tibble(
-        geoid = data[["GEOID"]],
-        name = data[["NAME"]],
-        year = year_i,
-        housing_units = data[["housing_units"]],
-        initial_addresses = data[["initial_addresses"]],
-        final_interviews = data[["final_interviews"]]
-      )
+        tibble::tibble(
+          geoid = data[["GEOID"]],
+          name = data[["NAME"]],
+          year = year_i,
+          housing_units = data[["housing_units"]],
+          initial_addresses = data[["initial_addresses"]],
+          final_interviews = data[["final_interviews"]]
+        )
+      }
+    ),
+    purrr_error_indexed = function(err) {
+      rlang::cnd_signal(err$parent)
     }
   )
 

@@ -16,6 +16,53 @@ test_that("parse_acs_bin_bounds handles closed, open-top, and open-bottom bins",
   )
 })
 
+test_that("parse_acs_bin_bounds steps closed bounds at the precision of the bin", {
+  # C17002 (ratio of income to poverty level), B25070 (gross rent as a
+  # percentage of household income), B25014 (occupants per room)
+  b <- parse_acs_bin_bounds(c(
+    "Under .50", ".50 to .99", "1.00 to 1.24", "2.00 and over",
+    "Less than 10.0 percent", "10.0 to 14.9 percent", "50.0 percent or more",
+    "0.50 or less occupants per room", "1.01 to 1.50 occupants per room",
+    "2.01 or more occupants per room", "Moved in 1989 or earlier",
+    "90 or more minutes"
+  ))
+
+  expect_equal(
+    b$lower,
+    c(0, 0.5, 1, 2, 0, 10, 50, -Inf, 1.01, 2.01, -Inf, 90)
+  )
+  expect_equal(
+    b$upper,
+    c(0.5, 1, 1.25, NA, 10, 15, NA, 0.51, 1.51, NA, 1990, NA)
+  )
+})
+
+test_that("approx_acs_median_by checks the length of sampling_percentage", {
+  bins <- data.frame(
+    NAME = rep(c("a", "b"), each = 3),
+    estimate = c(10, 20, 10, 5, 5, 30),
+    lower = c(0, 10, 20),
+    upper = c(10, 20, 30)
+  )
+
+  res <- approx_acs_median_by(bins, .by = "NAME", sampling_percentage = 12.5)
+  expect_equal(res$NAME, c("a", "b"))
+  expect_equal(res$estimate[[1]], 15)
+
+  rates <- approx_acs_median_by(
+    bins,
+    .by = "NAME",
+    sampling_percentage = rep(c(12.5, NA), each = 3)
+  )
+  expect_false(is.na(rates$moe[[1]]))
+  expect_true(is.na(rates$moe[[2]]))
+
+  expect_snapshot(
+    approx_acs_median_by(bins, .by = "NAME", sampling_percentage = c(10, 12.5)),
+    error = TRUE
+  )
+})
+
 test_that("approx_acs_median interpolates linearly and gives the datadesk SE", {
   res <- approx_acs_median(
     c(10, 20, 10), c(0, 10, 20), c(10, 20, 30),

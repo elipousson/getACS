@@ -10,6 +10,10 @@
 #' years and caution is recommended when using ACS data for time series
 #' analysis.
 #'
+#' A year that can't be downloaded (for example a year that isn't released
+#' yet) is skipped with a warning that includes the error. If no year can be
+#' downloaded, [get_acs_ts()] errors instead.
+#'
 #' @inheritParams get_acs_geographies
 #' @param year A numeric vector of years. If length 1, the function uses
 #'   [acs_survey_ts()] to get data for all comparable survey years back to the
@@ -68,19 +72,31 @@ get_acs_ts <- function(
             data.frame("year" = years[[i]])
           )
         ),
-        error = function(cnd) {
-          cli_warn(
-            "Data unavailable for year {years[[i]]}."
-          )
-          return(NULL)
-        }
+        error = function(cnd) cnd
       )
     }
   )
 
-  acs_data <- list_rbind(
-    acs_data
-  )
+  failed <- vapply(acs_data, \(x) inherits(x, "error"), logical(1))
+
+  # When every year fails the cause is usually the input (such as a
+  # misspelled geography), not a missing year
+  if (all(failed)) {
+    cli_abort(
+      "Can't download ACS data for any year: {years}.",
+      parent = acs_data[[1]],
+      call = call
+    )
+  }
+
+  for (i in which(failed)) {
+    cli_warn(
+      "Data unavailable for year {years[[i]]}.",
+      parent = acs_data[[i]]
+    )
+  }
+
+  acs_data <- list_rbind(acs_data[!failed])
 
   if (is_true(list2(...)[["geometry"]])) {
     check_installed("sf")

@@ -360,6 +360,66 @@ test_that("get_acs_geographies() reports errors from the caller", {
   )
 })
 
+test_that("errors from each geography or year are not wrapped by map()", {
+  local_mocked_bindings(
+    get_acs_geography = function(...) {
+      cli::cli_abort("Bad geography.", class = "getACS_test_error")
+    }
+  )
+
+  err <- expect_error(
+    get_acs_geographies("county", variables = "B01003_001", quiet = TRUE),
+    class = "getACS_test_error"
+  )
+  expect_false(inherits(err, "purrr_error_indexed"))
+
+  local_mocked_bindings(
+    get_acs = function(...) stop("Census API error."),
+    .package = "tidycensus"
+  )
+
+  err <- expect_error(
+    get_acs_sample_size("state", state = "MD", year = 2022),
+    "Census API error."
+  )
+  expect_false(inherits(err, "purrr_error_indexed"))
+})
+
+test_that("get_acs_ts() skips unavailable years and errors when all fail", {
+  local_mocked_bindings(
+    get_acs_geographies = function(..., year) {
+      if (year == 2017) {
+        stop("API endpoint not found.")
+      }
+      tibble::tibble(GEOID = "24", variable = "B01003_001", estimate = 1)
+    }
+  )
+
+  expect_snapshot(
+    data <- get_acs_ts(
+      "state",
+      variables = "B01003_001",
+      year = c(2022, 2017),
+      quiet = TRUE
+    )
+  )
+  expect_identical(data[["year"]], 2022)
+
+  local_mocked_bindings(
+    get_acs_geographies = function(...) stop("Unknown geography.")
+  )
+
+  expect_snapshot(
+    get_acs_ts(
+      "statez",
+      variables = "B01003_001",
+      year = c(2022, 2017),
+      quiet = TRUE
+    ),
+    error = TRUE
+  )
+})
+
 # output = "tidy" -----------------------------------------------------------
 
 test_that("get_acs_tables() and wrappers always request tidy output", {

@@ -474,28 +474,36 @@ get_acs_geographies <- function(
   geography <- unique(geography)
   tidy_output_params(..., call = call)
 
-  acs_data <- map(
-    seq_along(geography),
-    function(i) {
-      cli::cli_progress_step(
-        "Downloading data for {geography[[i]]} from {survey_label}"
-      )
+  # Signal the error from `get_acs_geography()` without the "In index: 1"
+  # wrapper from `map()`; withCallingHandlers() keeps the backtrace:
+  # https://purrr.tidyverse.org/reference/purrr_error_indexed.html
+  acs_data <- withCallingHandlers(
+    map(
+      seq_along(geography),
+      function(i) {
+        cli::cli_progress_step(
+          "Downloading data for {geography[[i]]} from {survey_label}"
+        )
 
-      get_acs_geography(
-        geography = geography[[i]],
-        variables = variables,
-        table = table,
-        year = year,
-        state = state,
-        county = county,
-        msa = msa,
-        ...,
-        label = label,
-        survey = survey,
-        perc = perc,
-        geoid_col = geoid_col,
-        call = call
-      )
+        get_acs_geography(
+          geography = geography[[i]],
+          variables = variables,
+          table = table,
+          year = year,
+          state = state,
+          county = county,
+          msa = msa,
+          ...,
+          label = label,
+          survey = survey,
+          perc = perc,
+          geoid_col = geoid_col,
+          call = call
+        )
+      }
+    ),
+    purrr_error_indexed = function(err) {
+      rlang::cnd_signal(err$parent)
     }
   )
 
