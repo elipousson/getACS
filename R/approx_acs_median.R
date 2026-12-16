@@ -42,7 +42,7 @@
 #' @param design_factor Design factor, Default: 1 (no adjustment). The Census
 #'   Bureau publishes design factors for PUMS characteristics, not for tables.
 #'   With the realized interview rate, a design factor of 1 gave margins of
-#'   error close to published tract margins of error in one comparison (see
+#'   error close to published tract margins of error in three cities (see
 #'   [acs_sampling_percentage()]).
 #' @param method Interpolation within bins, `"linear"` (default, uniform within
 #'   a bin) or `"pareto"` (falls back to linear where undefined, such as when
@@ -352,13 +352,19 @@ approx_acs_median_by <- function(
 #' `sampling_percentage` of [approx_acs_median()] and [replace_acs_medians()].
 #'
 #' The *realized* interview rate (`pct_interviews`: final housing unit
-#' interviews divided by housing units) is the default. In a comparison with
-#' published tract margins of error for Baltimore City, the nominal 12.5
-#' percent and the initial addresses selected rate (`pct_initial`) both
-#' understated the margin of error (median ratio of approximate to published
-#' 0.57 to 0.75); the realized interview rate brought the ratio to about 0.8
-#' to 1.1. B98001 is not published below the county level so the county rate
-#' applies to all tracts and areas in the county.
+#' interviews divided by housing units) is the default. It was compared with
+#' published tract margins of error for median household income (B19013 from
+#' B19001), home value (B25077 from B25075), and age (B01002 from B01001) in
+#' Baltimore City, Philadelphia, and Richmond in the 2015 and 2024 5-year ACS
+#' (`dev/benchmark-median-moe.R` in the package source). With a design factor
+#' of 1, the median ratio of approximate to published margin of error was
+#' 0.75 to 1.16 with the realized interview rate, closer to 1 than the initial
+#' addresses selected rate (`pct_initial`, 0.46 to 0.90) or the nominal 12.5
+#' percent (0.40 to 0.93) in every place, year, and median. Ratios for single
+#' tracts vary (10th to 90th percentile about 0.45 to 1.65), and the
+#' approximate margins of error for income and age were somewhat low in 2024
+#' (0.75 to 0.83). B98001 is not published below the county level so the
+#' county rate applies to all tracts and areas in the county.
 #'
 #' @param geography Geography of the sample size: `"county"` (default),
 #'   `"state"`, or `"us"`.
@@ -385,7 +391,14 @@ get_acs_sample_size <- function(
   ...
 ) {
   geography <- arg_match0(geography, c("county", "state", "us"))
-  check_number_whole(year[[1]])
+  if (
+    !is.numeric(year) ||
+      length(year) == 0 ||
+      anyNA(year) ||
+      any(year != trunc(year))
+  ) {
+    cli_abort("{.arg year} must be one or more whole numbers.")
+  }
   dots <- tidy_output_params(...)
 
   variables <- c(

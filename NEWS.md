@@ -1,5 +1,6 @@
 # getACS (development)
 
+* `get_acs_sample_size()` checks every value of `year`, not only the first, before downloading. The documentation of the realized interview rate now cites a benchmark against published tract margins of error in Baltimore City, Philadelphia, and Richmond (2015 and 2024; `dev/benchmark-median-moe.R`) instead of Baltimore City alone (2026-12-16).
 * `use_area_xwalk()` with a named `weight_col` now handles the race and ethnicity iterations of tables (such as B19001A to B19001I). A universe such as "Households with a householder who is White alone" uses the weight of "households" unless `universe_weights` has a row for it; if neither has a row, it uses the housing weight for universes about householders or housing units and the population weight for others, with a message. `acs_universe_weights()` adds the 10 universes these tables need (2026-12-16).
 * `use_area_xwalk()` returns an `NA` margin of error for weighted means (`extensive = FALSE`) and says so in a message pointing to `replace_acs_medians()`. Before, the `moe` column was dropped when every row was a weighted mean (2026-12-16).
 * The default ACS `year` is now 2024 (was 2022) and comes from the new `acs_default_year()`, which reads the `getACS.year` option. Use `options(getACS.year = 2022)` to keep the previous default (2026-12-16).

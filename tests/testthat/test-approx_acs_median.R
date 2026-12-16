@@ -415,3 +415,16 @@ test_that("replace_acs_medians uses and keeps the groups of grouped data", {
   expect_equal(dplyr::group_vars(out), "vintage")
   expect_equal(out$estimate[out$variable == "B19013_001"], c(5000, 17500))
 })
+
+test_that("get_acs_sample_size() checks every year before downloading", {
+  local_mocked_bindings(
+    get_acs = function(...) stop("Should not download."),
+    .package = "tidycensus"
+  )
+
+  expect_snapshot(error = TRUE, {
+    get_acs_sample_size(state = "MD", year = c(2022, 2022.5))
+    get_acs_sample_size(state = "MD", year = c(2022, NA))
+    get_acs_sample_size(state = "MD", year = "2022")
+  })
+})
