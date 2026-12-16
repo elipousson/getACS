@@ -56,6 +56,32 @@ test_that("load_decennial_vars() warns once for several datasets", {
   expect_false("cache" %in% passed$args)
 })
 
+test_that("load_decennial_vars() warns for failed years and errors if all fail", {
+  local_mocked_bindings(
+    load_variables = function(year, dataset, ...) {
+      if (year == 2010) {
+        stop("API endpoint not found.")
+      }
+      tibble::tibble(name = "P1_001N", label = " !!Total:", concept = "SEX")
+    },
+    .package = "tidycensus"
+  )
+
+  expect_snapshot(
+    vars <- load_decennial_vars(c(2020, 2010), dataset = "pl")
+  )
+  expect_identical(unique(vars$year), "2020")
+
+  expect_no_warning(
+    load_decennial_vars(c(2020, 2010), dataset = "pl", quiet = TRUE)
+  )
+
+  expect_snapshot(
+    load_decennial_vars(2010, dataset = "pl", quiet = TRUE),
+    error = TRUE
+  )
+})
+
 test_that("get_decennial_ts() reports geography errors from the caller", {
   expect_snapshot(
     get_decennial_ts(geography = c("county", "state"), variables = "P1_001N"),

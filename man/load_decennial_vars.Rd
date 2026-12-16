@@ -20,7 +20,12 @@ exception of 2020.}
 \item{dataset}{The dataset name as used on the Census website.  See the Details in this documentation for a full list of dataset names.}
 
 \item{cache}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus (>=
-2.0.0) no longer caches variable metadata.}
+2.0.0) no longer caches variable metadata.
+A year that can't be loaded is skipped with a warning that includes the
+error. If no year can be loaded, \code{\link[=load_decennial_vars]{load_decennial_vars()}} errors.}
+
+\item{quiet}{If \code{TRUE}, don't warn about years that can't be loaded.
+Default: \code{FALSE}.}
 }
 \description{
 \code{\link[=load_decennial_vars]{load_decennial_vars()}} downloads metadata for the specified year and dataset

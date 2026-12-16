@@ -7,7 +7,12 @@
 #'
 #' @param cache `r lifecycle::badge("deprecated")` Ignored. tidycensus (>=
 #'   2.0.0) no longer caches variable metadata.
+#' A year that can't be loaded is skipped with a warning that includes the
+#' error. If no year can be loaded, [load_decennial_vars()] errors.
+#'
 #' @inheritParams tidycensus::load_variables
+#' @param quiet If `TRUE`, don't warn about years that can't be loaded.
+#'   Default: `FALSE`.
 #' @keywords internal
 load_decennial_vars <- function(
   year = 2020,
@@ -50,12 +55,6 @@ load_decennial_vars <- function(
     return(purrr::list_rbind(var_list))
   }
 
-  possibly_load_variables <- purrr::possibly(
-    tidycensus::load_variables,
-    otherwise = FALSE,
-    quiet = quiet
-  )
-
   var_list <- with_purrr_parent_error(
     purrr::map(
       rlang::set_names(year, year),
@@ -67,13 +66,13 @@ load_decennial_vars <- function(
 
         x_dataset <- dataset %||% x_dataset
 
-        df <- possibly_load_variables(
-          year = x,
-          dataset = x_dataset
+        df <- rlang::try_fetch(
+          tidycensus::load_variables(year = x, dataset = x_dataset),
+          error = function(cnd) cnd
         )
 
-        if (isFALSE(df)) {
-          return(NULL)
+        if (inherits(df, "error")) {
+          return(df)
         }
 
         df <- df |>
@@ -89,11 +88,25 @@ load_decennial_vars <- function(
     )
   )
 
-  var_list <- vctrs::list_drop_empty(var_list)
+  failed <- vapply(var_list, \(x) inherits(x, "error"), logical(1))
 
-  if (rlang::is_empty(var_list)) {
-    return(invisible(NULL))
+  if (all(failed)) {
+    cli_abort(
+      "Can't load Decennial Census variables for any year: {year}.",
+      parent = var_list[[1]]
+    )
   }
+
+  if (!quiet) {
+    for (i in which(failed)) {
+      cli_warn(
+        "Can't load Decennial Census variables for {year[[i]]}.",
+        parent = var_list[[i]]
+      )
+    }
+  }
+
+  var_list <- var_list[!failed]
 
   vars <- var_list |>
     purrr::list_rbind() |>

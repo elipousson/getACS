@@ -18,7 +18,11 @@ exception of 2020.}
   Arguments passed on to \code{\link{load_decennial_vars}}
   \describe{
     \item{\code{cache}}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Ignored. tidycensus (>=
-2.0.0) no longer caches variable metadata.}
+2.0.0) no longer caches variable metadata.
+A year that can't be loaded is skipped with a warning that includes the
+error. If no year can be loaded, \code{\link[=load_decennial_vars]{load_decennial_vars()}} errors.}
+    \item{\code{quiet}}{If \code{TRUE}, don't warn about years that can't be loaded.
+Default: \code{FALSE}.}
   }}
 }
 \description{

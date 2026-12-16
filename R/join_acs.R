@@ -178,18 +178,14 @@ join_acs_denominator <- function(
     data[[moe_col]] <- NA_integer_
   }
 
-  if (
-    nrow(dplyr::filter(
-      data,
-      !is.na(.data[[denominator_id_col]]),
-      .data[[denominator_id_col]] %in% data[[column_id_col]],
-      .data[["indent"]] > 0
-    )) >
-      1
-  ) {
+  missing_denominator <- !is.na(data[[denominator_id_col]]) &
+    !(data[[denominator_id_col]] %in% data[[column_id_col]])
+
+  if (any(missing_denominator)) {
+    missing_ids <- unique(data[[denominator_id_col]][missing_denominator])
     cli_alert_warning(
-      "{.arg data} may not contain all of the denominator values needed
-      to calculate the percent estimates for each variables.",
+      "{.arg data} is missing the denominator{?s} {.val {missing_ids}}, so
+      percent estimates for {?its/their} variables are {.code NA}.",
       wrap = TRUE
     )
   }
